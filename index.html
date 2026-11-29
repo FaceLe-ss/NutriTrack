@@ -10,12 +10,12 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="NutriTrack">
-  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=29">
-  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=29">
-  <link rel="icon" type="image/png" sizes="512x512" href="./icons/icon-512.png?v=29">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=30">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=30">
+  <link rel="icon" type="image/png" sizes="512x512" href="./icons/icon-512.png?v=30">
   
-  <link rel="manifest" href="./manifest.json?v=29">
-  <link rel="stylesheet" href="./styles.css?v=29">
+  <link rel="manifest" href="./manifest.json?v=30">
+  <link rel="stylesheet" href="./styles.css?v=30">
 </head>
 <body>
 
@@ -215,16 +215,16 @@
           <input type="text" id="scanDishNameInput" class="form-input" placeholder="Название блюда" />
         </div>
 
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end;">
           <div class="form-group">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <label class="form-label" style="margin-bottom:0;">Вес порции (г)</label>
-              <span style="font-size:10px;color:var(--color-primary);font-weight:600;">⚡ авто-расчет</span>
-            </div>
-            <input type="number" step="any" id="scanWeightInput" class="form-input" style="margin-top:6px;" />
+            <label class="form-label" style="display:flex;justify-content:space-between;align-items:center;gap:4px;white-space:nowrap;">
+              <span>Вес (г)</span>
+              <span style="font-size:10px;color:var(--color-calories);font-weight:700;">⚡ авто</span>
+            </label>
+            <input type="number" step="any" id="scanWeightInput" class="form-input" />
           </div>
           <div class="form-group">
-            <label class="form-label">Калории (ккал)</label>
+            <label class="form-label" style="white-space:nowrap;">Калории (ккал)</label>
             <input type="number" id="scanCaloriesInput" class="form-input" style="font-weight:700;color:var(--color-calories);" />
           </div>
         </div>
@@ -242,15 +242,6 @@
             <label class="form-label">Углеводы (г)</label>
             <input type="number" step="any" id="scanCarbsInput" class="form-input" />
           </div>
-        </div>
-
-        <!-- Editable Ingredient Breakdown List in Scan Verification Modal -->
-        <div id="scanBreakdownSection" class="breakdown-section" style="display:none;">
-          <div class="breakdown-section-header">
-            <span class="breakdown-section-title">🧾 Состав блюда (<span id="scanBreakdownCount">0</span>)</span>
-            <span class="breakdown-section-hint">Поправьте вес (г) — итог пересчитается</span>
-          </div>
-          <div id="scanBreakdownList" class="breakdown-list"></div>
         </div>
 
         <!-- Calculated XE & Meal Recommendation Widget in Verification Modal -->
@@ -282,6 +273,15 @@
             <input type="number" step="0.5" id="scanInsulinInput" class="form-input" style="width:75px;font-size:18px;font-weight:900;text-align:center;color:var(--color-protein);padding:6px 4px;" value="0" />
             <span style="font-size:13px;font-weight:700;color:var(--color-protein);">ед.</span>
           </div>
+        </div>
+
+        <!-- Editable Ingredient Breakdown List (shown only for multi-ingredient dishes) -->
+        <div id="scanBreakdownSection" class="breakdown-section" style="display:none;">
+          <div class="breakdown-section-header">
+            <span class="breakdown-section-title">🧾 Состав блюда (<span id="scanBreakdownCount">0</span>)</span>
+            <span class="breakdown-section-hint">Поправьте вес (г) — итог пересчитается</span>
+          </div>
+          <div id="scanBreakdownList" class="breakdown-list"></div>
         </div>
 
         <!-- Editable User Comment in Verification Modal -->
@@ -673,11 +673,11 @@
         </div>
 
         <button class="btn-secondary" style="width:100%;font-size:12px;margin-top:6px;color:var(--color-protein);border-color:rgba(14, 165, 233, 0.3);" onclick="window.app.forceHardUpdate()">
-          🔄 Сбросить кэш и обновить (v29)
+          🔄 Сбросить кэш и обновить (v30)
         </button>
 
         <div style="text-align:center;font-size:11px;color:var(--text-dim);margin-top:6px;">
-          NutriTrack v29 · Детализация и вес ингредиентов
+          NutriTrack v30 · Чистый интерфейс без дублей
         </div>
       </div>
     </div>
@@ -763,11 +763,11 @@
   </div>
 
   <!-- Scripts -->
-  <script src="./js/storage.js?v=29"></script>
-  <script src="./js/camera.js?v=29"></script>
-  <script src="./js/gemini.js?v=29"></script>
-  <script src="./js/voice.js?v=29"></script>
-  <script src="./js/app.js?v=29"></script>
+  <script src="./js/storage.js?v=30"></script>
+  <script src="./js/camera.js?v=30"></script>
+  <script src="./js/gemini.js?v=30"></script>
+  <script src="./js/voice.js?v=30"></script>
+  <script src="./js/app.js?v=30"></script>
 
 </body>
 </html>

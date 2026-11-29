@@ -1193,7 +1193,7 @@ class NutriApp {
       parts.push(`<span class="bd-fat">Ж: ${Math.round((Number(item.fat_g) || 0) * 10) / 10}г</span>`);
     }
     parts.push(`<span class="bd-carbs">У: ${carbs}г</span>`);
-    parts.push(`<span class="bd-xe">🏷️ ${xe} ХЕ</span>`);
+    parts.push(`<span class="bd-xe">${xe} ХЕ</span>`);
     return parts.join('<span class="bd-dot">·</span>');
   }
 
@@ -1246,7 +1246,8 @@ class NutriApp {
     if (!section || !list) return;
 
     const items = this.verificationBreakdown || [];
-    if (items.length === 0) {
+    // Hide single-item breakdown so single foods don't duplicate calories, macros, and XE twice
+    if (items.length <= 1) {
       section.style.display = 'none';
       list.innerHTML = '';
       return;
@@ -1460,7 +1461,7 @@ class NutriApp {
     // Photo preview
     const previewContainer = document.getElementById('scanPhotoPreview');
     if (scanData.photoThumbnail) {
-      previewContainer.innerHTML = `<img src="${scanData.photoThumbnail}" class="w-full h-36 object-cover rounded-2xl border border-[var(--border-color)] mb-2" />`;
+      previewContainer.innerHTML = `<img src="${scanData.photoThumbnail}" alt="Фото блюда" style="width:100%;height:150px;object-fit:cover;border-radius:16px;border:1px solid var(--border-color);display:block;" />`;
       previewContainer.style.display = 'block';
     } else {
       previewContainer.style.display = 'none';
@@ -1505,6 +1506,18 @@ class NutriApp {
     const userDose = userDoseInput ? Number(userDoseInput.value) : null;
     const finalInsulinDose = (!isNaN(userDose) && userDose !== null && userDose >= 0) ? userDose : (insulinCalc.enabled ? insulinCalc.dose : null);
 
+    const cleanedBreakdown = (this.verificationBreakdown && this.verificationBreakdown.length === 1)
+      ? [{
+          item: name,
+          weight_g: Math.round(weight_g),
+          calories: Math.round(calories),
+          protein_g: Math.round(protein * 10) / 10,
+          fat_g: Math.round(fat * 10) / 10,
+          carbs_g: Math.round(carbs * 10) / 10,
+          bread_units
+        }]
+      : this.getCleanedVerificationBreakdown();
+
     const mealData = {
       date: this.currentDateStr,
       type: mealType,
@@ -1520,7 +1533,7 @@ class NutriApp {
       ai_advice: this.tempScanResult?.comment || '',
       comment: userComment,
       photo: this.tempScanResult?.photoThumbnail || null,
-      breakdown: this.getCleanedVerificationBreakdown()
+      breakdown: cleanedBreakdown
     };
 
     await window.NutriStorage.addMeal(mealData);
@@ -1553,7 +1566,7 @@ class NutriApp {
     const breakdownCount = document.getElementById('detailMealBreakdownCount');
     if (breakdownSection && breakdownList) {
       const items = Array.isArray(meal.breakdown) ? meal.breakdown : [];
-      if (items.length > 0) {
+      if (items.length > 1) {
         const xeRatio = Number(this.settings?.xe_ratio) || 10;
         breakdownSection.style.display = 'flex';
         if (breakdownCount) breakdownCount.textContent = String(items.length);
