@@ -556,9 +556,16 @@ ${commentReq}
     return this.sanitizeResult(JSON.parse(cleaned), xeRatio, insulinEnabled);
   }
 
+  parseNumber(val) {
+    if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
+    if (val === null || val === undefined) return 0;
+    const match = String(val).replace(',', '.').match(/-?\d+(\.\d+)?/);
+    return match ? Number(match[0]) : 0;
+  }
+
   sanitizeBreakdown(rawBreakdown, fallbackDish, xeRatio) {
     const validRaw = Array.isArray(rawBreakdown)
-      ? rawBreakdown.filter((e) => e && (e.item || e.name || Number(e.weight_g) > 0 || Number(e.calories) > 0))
+      ? rawBreakdown.filter((e) => e && (e.item || e.name || this.parseNumber(e.weight_g) > 0 || this.parseNumber(e.calories) > 0))
       : [];
 
     if (validRaw.length === 0) {
@@ -578,20 +585,24 @@ ${commentReq}
 
     const hasProt = validRaw.some((e) => e.protein_g !== undefined && e.protein_g !== null);
     const hasFat = validRaw.some((e) => e.fat_g !== undefined && e.fat_g !== null);
-    const shareBasis = validRaw.reduce((sum, e) => sum + (Math.max(0, Number(e.calories) || 0) || Math.max(0, Number(e.weight_g) || 0)), 0);
+    const shareBasis = validRaw.reduce((sum, e) => {
+      const c = Math.max(0, this.parseNumber(e.calories));
+      const w = Math.max(0, this.parseNumber(e.weight_g));
+      return sum + (c || w);
+    }, 0);
 
     return validRaw.map((entry) => {
-      const weight_g = Math.max(0, Math.round(Number(entry.weight_g) || 0));
-      const calories = Math.max(0, Math.round(Number(entry.calories) || 0));
-      const carbs_g = Math.max(0, Math.round((Number(entry.carbs_g) || 0) * 10) / 10);
+      const weight_g = Math.max(0, Math.round(this.parseNumber(entry.weight_g)));
+      const calories = Math.max(0, Math.round(this.parseNumber(entry.calories)));
+      const carbs_g = Math.max(0, Math.round(this.parseNumber(entry.carbs_g) * 10) / 10);
       const itemBasis = calories || weight_g;
       const ratio = shareBasis > 0 ? itemBasis / shareBasis : (1 / validRaw.length);
 
       const protein_g = hasProt
-        ? Math.max(0, Math.round((Number(entry.protein_g) || 0) * 10) / 10)
+        ? Math.max(0, Math.round(this.parseNumber(entry.protein_g) * 10) / 10)
         : Math.max(0, Math.round(fallbackDish.protein_g * ratio * 10) / 10);
       const fat_g = hasFat
-        ? Math.max(0, Math.round((Number(entry.fat_g) || 0) * 10) / 10)
+        ? Math.max(0, Math.round(this.parseNumber(entry.fat_g) * 10) / 10)
         : Math.max(0, Math.round(fallbackDish.fat_g * ratio * 10) / 10);
 
       return {
@@ -607,20 +618,20 @@ ${commentReq}
   }
 
   sanitizeResult(result, xeRatio, insulinEnabled = false) {
-    const rawCarbs = Math.max(0, Math.round((Number(result.carbs_g) || 0) * 10) / 10);
+    const rawCarbs = Math.max(0, Math.round(this.parseNumber(result.carbs_g) * 10) / 10);
     const rawDish = {
       dish_name: result.dish_name || 'Распознанное блюдо',
-      weight_g: Math.max(0, Math.round(Number(result.weight_g) || 0)),
-      calories: Math.max(0, Math.round(Number(result.calories) || 0)),
-      protein_g: Math.max(0, Math.round((Number(result.protein_g) || 0) * 10) / 10),
-      fat_g: Math.max(0, Math.round((Number(result.fat_g) || 0) * 10) / 10),
+      weight_g: Math.max(0, Math.round(this.parseNumber(result.weight_g))),
+      calories: Math.max(0, Math.round(this.parseNumber(result.calories))),
+      protein_g: Math.max(0, Math.round(this.parseNumber(result.protein_g) * 10) / 10),
+      fat_g: Math.max(0, Math.round(this.parseNumber(result.fat_g) * 10) / 10),
       carbs_g: rawCarbs,
       bread_units: Number((rawCarbs / xeRatio).toFixed(1))
     };
 
     const breakdown = this.sanitizeBreakdown(result.breakdown, rawDish, xeRatio);
 
-    // Keep totals 100% consistent with sum of recognized ingredients when breakdown is valid
+    // Keep totals 100% consistent with sum of recognized ingredients when breakdown has weights
     let weight_g = rawDish.weight_g;
     let calories = rawDish.calories;
     let protein_g = rawDish.protein_g;
@@ -634,12 +645,14 @@ ${commentReq}
       const sumFat = Math.round(breakdown.reduce((s, b) => s + b.fat_g, 0) * 10) / 10;
       const sumCarbs = Math.round(breakdown.reduce((s, b) => s + b.carbs_g, 0) * 10) / 10;
 
-      if (sumWeight > 0 && (sumCal > 0 || rawDish.calories === 0)) {
+      if (sumWeight > 0) {
         weight_g = Math.round(sumWeight);
-        calories = Math.round(sumCal);
-        protein_g = sumProt;
-        fat_g = sumFat;
-        carbs_g = sumCarbs;
+        if (sumCal > 0 || rawDish.calories === 0) {
+          calories = Math.round(sumCal);
+          protein_g = sumProt;
+          fat_g = sumFat;
+          carbs_g = sumCarbs;
+        }
       }
     }
 

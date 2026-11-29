@@ -1214,7 +1214,7 @@ class NutriApp {
           : []);
 
     this.verificationBreakdown = rawItems.map((entry) => {
-      const w = Math.max(0, Number(entry.weight_g) || 0);
+      const w = Math.max(0, Math.round(Number(entry.weight_g) || 0));
       const baseW = w > 0 ? w : 100;
       const cal = Math.max(0, Number(entry.calories) || 0);
       const prot = Math.max(0, Number(entry.protein_g) || 0);
@@ -1223,7 +1223,7 @@ class NutriApp {
 
       return {
         item: (entry.item || entry.name || 'Продукт').toString().trim() || 'Продукт',
-        weight_g: Math.round(w),
+        weight_g: w,
         calories: Math.round(cal),
         protein_g: Math.round(prot * 10) / 10,
         fat_g: Math.round(fat * 10) / 10,
@@ -1236,7 +1236,38 @@ class NutriApp {
       };
     });
 
+    // Keep breakdown section visible if scan had 2+ items, even if user deletes down to 1 item
+    this.showVerificationBreakdownSection = this.verificationBreakdown.length > 1;
     this.renderVerificationBreakdown();
+    if (this.verificationBreakdown.length > 0) {
+      this.recalculateVerificationFromBreakdown();
+    }
+  }
+
+  moveCursorToEnd(inputEl) {
+    if (!inputEl || typeof inputEl.setSelectionRange !== 'function') return;
+    const placeAtEnd = () => {
+      try {
+        if (document.activeElement !== inputEl) return;
+        const len = String(inputEl.value || '').length;
+        inputEl.setSelectionRange(len, len);
+      } catch (e) {}
+    };
+    placeAtEnd();
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(placeAtEnd);
+    }
+    setTimeout(placeAtEnd, 0);
+    setTimeout(placeAtEnd, 50);
+  }
+
+  focusBreakdownWeight(idx, event) {
+    const input = document.getElementById(`scanBreakdownWeight_${idx}`);
+    if (!input) return;
+    if (event && event.target !== input) {
+      input.focus();
+    }
+    this.moveCursorToEnd(input);
   }
 
   renderVerificationBreakdown() {
@@ -1246,8 +1277,8 @@ class NutriApp {
     if (!section || !list) return;
 
     const items = this.verificationBreakdown || [];
-    // Hide single-item breakdown so single foods don't duplicate calories, macros, and XE twice
-    if (items.length <= 1) {
+    // Hide single-item breakdown ONLY when dish originally had <= 1 item (avoids duplicate UI on single foods)
+    if (items.length === 0 || !this.showVerificationBreakdownSection) {
       section.style.display = 'none';
       list.innerHTML = '';
       return;
@@ -1263,16 +1294,17 @@ class NutriApp {
         <div class="breakdown-row-top">
           <div class="breakdown-item-name">${this.escapeHtml(b.item)}</div>
           <div class="breakdown-row-controls">
-            <div class="breakdown-weight-box">
+            <div class="breakdown-weight-box" onclick="window.app.focusBreakdownWeight(${idx}, event)">
               <input
-                type="number"
-                min="0"
-                step="1"
-                inputmode="decimal"
+                type="text"
+                inputmode="numeric"
+                pattern="[0-9]*"
                 class="breakdown-weight-input"
                 id="scanBreakdownWeight_${idx}"
                 value="${b.weight_g}"
-                oninput="window.app.onBreakdownWeightChange(${idx}, this.value)"
+                onfocus="window.app.moveCursorToEnd(this)"
+                oninput="window.app.onBreakdownWeightChange(${idx}, this)"
+                onblur="window.app.onBreakdownWeightBlur(${idx}, this)"
                 aria-label="Вес ${this.escapeHtml(b.item)}"
               />
               <span class="breakdown-weight-unit">г</span>
@@ -1287,11 +1319,18 @@ class NutriApp {
     `).join('');
   }
 
-  onBreakdownWeightChange(idx, newWeightStr) {
+  onBreakdownWeightChange(idx, inputElOrVal) {
     const entry = this.verificationBreakdown?.[idx];
     if (!entry) return;
 
-    const parsed = Number(newWeightStr);
+    const isEl = inputElOrVal && typeof inputElOrVal === 'object' && 'value' in inputElOrVal;
+    const raw = isEl ? String(inputElOrVal.value || '') : String(inputElOrVal || '');
+    const cleaned = raw.replace(/[^\d.,]/g, '').replace(',', '.');
+    if (isEl && cleaned !== raw) {
+      inputElOrVal.value = cleaned;
+    }
+
+    const parsed = cleaned === '' ? 0 : parseFloat(cleaned);
     const newWeight = isNaN(parsed) || parsed < 0 ? 0 : parsed;
     const xeRatio = Number(this.settings?.xe_ratio) || 10;
 
@@ -1311,6 +1350,12 @@ class NutriApp {
     this.recalculateVerificationFromBreakdown();
   }
 
+  onBreakdownWeightBlur(idx, inputEl) {
+    const entry = this.verificationBreakdown?.[idx];
+    if (!entry || !inputEl) return;
+    inputEl.value = String(entry.weight_g || 0);
+  }
+
   removeVerificationBreakdownItem(idx) {
     if (!this.verificationBreakdown || this.verificationBreakdown.length <= 1) return;
     this.verificationBreakdown.splice(idx, 1);
@@ -1318,7 +1363,7 @@ class NutriApp {
     this.recalculateVerificationFromBreakdown();
   }
 
-  recalculateVerificationFromBreakdown() {
+  recalculateVerificationFromBreakdown(preserveTopWeightInput = false) {
     const items = this.verificationBreakdown || [];
     if (items.length === 0) return;
 
@@ -1334,7 +1379,7 @@ class NutriApp {
     const fatInput = document.getElementById('scanFatInput');
     const carbsInput = document.getElementById('scanCarbsInput');
 
-    if (weightInput) weightInput.value = totalWeight;
+    if (weightInput && !preserveTopWeightInput) weightInput.value = totalWeight;
     if (calInput) calInput.value = totalCalories;
     if (protInput) protInput.value = totalProtein;
     if (fatInput) fatInput.value = totalFat;
@@ -1370,7 +1415,45 @@ class NutriApp {
     const weight = Number(newWeightStr);
     if (isNaN(weight) || weight <= 0) return;
 
-    // Proportionally recalculate based on nutritional density per gram
+    if (this.verificationBreakdown && this.verificationBreakdown.length > 0) {
+      const targetWeight = Math.round(weight);
+      const currentSumW = this.verificationBreakdown.reduce((s, b) => s + (Number(b.weight_g) || 0), 0);
+      const scaleBase = currentSumW > 0 ? currentSumW : this.baseVerificationData.baseWeight;
+      const factor = scaleBase > 0 ? (targetWeight / scaleBase) : 1;
+      const xeRatio = Number(this.settings?.xe_ratio) || 10;
+
+      // Scale integer weights and absorb +/-1g rounding drift on the heaviest item so sums always match
+      let maxIdx = 0;
+      let maxW = -1;
+      this.verificationBreakdown.forEach((b, idx) => {
+        const w = Math.max(0, Math.round((Number(b.weight_g) || 0) * factor));
+        b.weight_g = w;
+        if (w > maxW) {
+          maxW = w;
+          maxIdx = idx;
+        }
+      });
+
+      const scaledSum = this.verificationBreakdown.reduce((s, b) => s + b.weight_g, 0);
+      const drift = targetWeight - scaledSum;
+      if (drift !== 0 && this.verificationBreakdown[maxIdx] && this.verificationBreakdown[maxIdx].weight_g + drift >= 0) {
+        this.verificationBreakdown[maxIdx].weight_g += drift;
+      }
+
+      this.verificationBreakdown.forEach((b) => {
+        b.calories = Math.round(b.weight_g * b.caloriesPerGram);
+        b.protein_g = Math.round(b.weight_g * b.proteinPerGram * 10) / 10;
+        b.fat_g = Math.round(b.weight_g * b.fatPerGram * 10) / 10;
+        b.carbs_g = Math.round(b.weight_g * b.carbsPerGram * 10) / 10;
+        b.bread_units = Number((b.carbs_g / xeRatio).toFixed(1));
+      });
+
+      this.renderVerificationBreakdown();
+      this.recalculateVerificationFromBreakdown(true);
+      return;
+    }
+
+    // Proportionally recalculate when no breakdown array exists
     const newCalories = Math.round(weight * this.baseVerificationData.caloriesPerGram);
     const newProtein = Math.round(weight * this.baseVerificationData.proteinPerGram * 10) / 10;
     const newFat = Math.round(weight * this.baseVerificationData.fatPerGram * 10) / 10;
@@ -1385,24 +1468,6 @@ class NutriApp {
     if (protInput) protInput.value = newProtein;
     if (fatInput) fatInput.value = newFat;
     if (carbsInput) carbsInput.value = newCarbs;
-
-    if (this.verificationBreakdown && this.verificationBreakdown.length > 0) {
-      const currentSumW = this.verificationBreakdown.reduce((s, b) => s + (Number(b.weight_g) || 0), 0);
-      const scaleBase = currentSumW > 0 ? currentSumW : this.baseVerificationData.baseWeight;
-      const factor = scaleBase > 0 ? (weight / scaleBase) : 1;
-      const xeRatio = Number(this.settings?.xe_ratio) || 10;
-
-      this.verificationBreakdown.forEach((b) => {
-        const scaledW = Math.max(0, Math.round((Number(b.weight_g) || 0) * factor));
-        b.weight_g = scaledW;
-        b.calories = Math.round(scaledW * b.caloriesPerGram);
-        b.protein_g = Math.round(scaledW * b.proteinPerGram * 10) / 10;
-        b.fat_g = Math.round(scaledW * b.fatPerGram * 10) / 10;
-        b.carbs_g = Math.round(scaledW * b.carbsPerGram * 10) / 10;
-        b.bread_units = Number((b.carbs_g / xeRatio).toFixed(1));
-      });
-      this.renderVerificationBreakdown();
-    }
 
     this.updateVerificationInsulin(newCarbs);
   }
@@ -1485,6 +1550,7 @@ class NutriApp {
     this.tempScanResult = null;
     this.baseVerificationData = null;
     this.verificationBreakdown = [];
+    this.showVerificationBreakdownSection = false;
     this.selectedVerificationMealType = null;
   }
 
@@ -1566,7 +1632,11 @@ class NutriApp {
     const breakdownCount = document.getElementById('detailMealBreakdownCount');
     if (breakdownSection && breakdownList) {
       const items = Array.isArray(meal.breakdown) ? meal.breakdown : [];
-      if (items.length > 1) {
+      const normDish = (meal.name || '').trim().toLowerCase();
+      const hasDistinctSingleItem =
+        items.length === 1 &&
+        (items[0].item || items[0].name || '').trim().toLowerCase() !== normDish;
+      if (items.length > 1 || hasDistinctSingleItem) {
         const xeRatio = Number(this.settings?.xe_ratio) || 10;
         breakdownSection.style.display = 'flex';
         if (breakdownCount) breakdownCount.textContent = String(items.length);
