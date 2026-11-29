@@ -63,6 +63,11 @@ class NutriGemini {
 5. ЕСЛИ ПОЛЬЗОВАТЕЛЬ УКАЗАЛ ТОЧНЫЙ ВЕС ИЛИ КОЛИЧЕСТВО:
    - Строго опирайся на цифры пользователя (например, «конфета 20г» — считай ровно 20г; «150г гречки» — считай ровно 150г вареной гречки, а не 300г!).
 
+ТРЕБОВАНИЯ К МАССИВУ "breakdown" (ДЕТАЛИЗАЦИЯ ИНГРЕДИЕНТОВ):
+- ОБЯЗАТЕЛЬНО разбей блюдо на все распознанные отдельные продукты/ингредиенты в массиве "breakdown" (если продукт один — укажи 1 элемент с его названием, весом и КБЖУ).
+- Для КАЖДОГО продукта укажи: "item" (понятное название продукта на русском в готовом виде), "weight_g", "calories", "protein_g", "fat_g", "carbs_g", "bread_units".
+- Сумма полей "weight_g", "calories", "protein_g", "fat_g" и "carbs_g" по всем элементам "breakdown" должна точно совпадать с общими полями блюда.
+
 ТРЕБОВАНИЯ К ПОЛЮ "comment":
 ${commentReq}
 
@@ -79,9 +84,11 @@ ${commentReq}
   "comment": "${exampleComment}",
   "breakdown": [
     {
-      "item": "Название ингредиента (в готовом виде)",
+      "item": "Гречка отварная",
       "weight_g": 150,
       "calories": 165,
+      "protein_g": 5.4,
+      "fat_g": 1.6,
       "carbs_g": 32,
       "bread_units": 3.2
     }
@@ -549,9 +556,94 @@ ${commentReq}
     return this.sanitizeResult(JSON.parse(cleaned), xeRatio, insulinEnabled);
   }
 
+  sanitizeBreakdown(rawBreakdown, fallbackDish, xeRatio) {
+    const validRaw = Array.isArray(rawBreakdown)
+      ? rawBreakdown.filter((e) => e && (e.item || e.name || Number(e.weight_g) > 0 || Number(e.calories) > 0))
+      : [];
+
+    if (validRaw.length === 0) {
+      if (fallbackDish.weight_g > 0 || fallbackDish.calories > 0) {
+        return [{
+          item: fallbackDish.dish_name,
+          weight_g: fallbackDish.weight_g,
+          calories: fallbackDish.calories,
+          protein_g: fallbackDish.protein_g,
+          fat_g: fallbackDish.fat_g,
+          carbs_g: fallbackDish.carbs_g,
+          bread_units: fallbackDish.bread_units
+        }];
+      }
+      return [];
+    }
+
+    const hasProt = validRaw.some((e) => e.protein_g !== undefined && e.protein_g !== null);
+    const hasFat = validRaw.some((e) => e.fat_g !== undefined && e.fat_g !== null);
+    const shareBasis = validRaw.reduce((sum, e) => sum + (Math.max(0, Number(e.calories) || 0) || Math.max(0, Number(e.weight_g) || 0)), 0);
+
+    return validRaw.map((entry) => {
+      const weight_g = Math.max(0, Math.round(Number(entry.weight_g) || 0));
+      const calories = Math.max(0, Math.round(Number(entry.calories) || 0));
+      const carbs_g = Math.max(0, Math.round((Number(entry.carbs_g) || 0) * 10) / 10);
+      const itemBasis = calories || weight_g;
+      const ratio = shareBasis > 0 ? itemBasis / shareBasis : (1 / validRaw.length);
+
+      const protein_g = hasProt
+        ? Math.max(0, Math.round((Number(entry.protein_g) || 0) * 10) / 10)
+        : Math.max(0, Math.round(fallbackDish.protein_g * ratio * 10) / 10);
+      const fat_g = hasFat
+        ? Math.max(0, Math.round((Number(entry.fat_g) || 0) * 10) / 10)
+        : Math.max(0, Math.round(fallbackDish.fat_g * ratio * 10) / 10);
+
+      return {
+        item: (entry.item || entry.name || 'Продукт').toString().trim() || 'Продукт',
+        weight_g,
+        calories,
+        protein_g,
+        fat_g,
+        carbs_g,
+        bread_units: Number((carbs_g / xeRatio).toFixed(1))
+      };
+    });
+  }
+
   sanitizeResult(result, xeRatio, insulinEnabled = false) {
-    const carbs = Math.max(0, Math.round(Number(result.carbs_g) || 0));
-    const calculatedXE = Number((carbs / xeRatio).toFixed(1));
+    const rawCarbs = Math.max(0, Math.round((Number(result.carbs_g) || 0) * 10) / 10);
+    const rawDish = {
+      dish_name: result.dish_name || 'Распознанное блюдо',
+      weight_g: Math.max(0, Math.round(Number(result.weight_g) || 0)),
+      calories: Math.max(0, Math.round(Number(result.calories) || 0)),
+      protein_g: Math.max(0, Math.round((Number(result.protein_g) || 0) * 10) / 10),
+      fat_g: Math.max(0, Math.round((Number(result.fat_g) || 0) * 10) / 10),
+      carbs_g: rawCarbs,
+      bread_units: Number((rawCarbs / xeRatio).toFixed(1))
+    };
+
+    const breakdown = this.sanitizeBreakdown(result.breakdown, rawDish, xeRatio);
+
+    // Keep totals 100% consistent with sum of recognized ingredients when breakdown is valid
+    let weight_g = rawDish.weight_g;
+    let calories = rawDish.calories;
+    let protein_g = rawDish.protein_g;
+    let fat_g = rawDish.fat_g;
+    let carbs_g = rawDish.carbs_g;
+
+    if (breakdown.length > 0) {
+      const sumWeight = breakdown.reduce((s, b) => s + b.weight_g, 0);
+      const sumCal = breakdown.reduce((s, b) => s + b.calories, 0);
+      const sumProt = Math.round(breakdown.reduce((s, b) => s + b.protein_g, 0) * 10) / 10;
+      const sumFat = Math.round(breakdown.reduce((s, b) => s + b.fat_g, 0) * 10) / 10;
+      const sumCarbs = Math.round(breakdown.reduce((s, b) => s + b.carbs_g, 0) * 10) / 10;
+
+      if (sumWeight > 0 && (sumCal > 0 || rawDish.calories === 0)) {
+        weight_g = Math.round(sumWeight);
+        calories = Math.round(sumCal);
+        protein_g = sumProt;
+        fat_g = sumFat;
+        carbs_g = sumCarbs;
+      }
+    }
+
+    const calculatedXE = Number((carbs_g / xeRatio).toFixed(1));
 
     let comment = (result.comment || '').trim();
     if (insulinEnabled) {
@@ -571,16 +663,16 @@ ${commentReq}
     }
 
     return {
-      dish_name: result.dish_name || 'Распознанное блюдо',
-      weight_g: Math.max(0, Math.round(Number(result.weight_g) || 0)),
-      calories: Math.max(0, Math.round(Number(result.calories) || 0)),
-      protein_g: Math.max(0, Math.round(Number(result.protein_g) || 0)),
-      fat_g: Math.max(0, Math.round(Number(result.fat_g) || 0)),
-      carbs_g: carbs,
+      dish_name: rawDish.dish_name,
+      weight_g,
+      calories,
+      protein_g,
+      fat_g,
+      carbs_g,
       bread_units: calculatedXE,
       confidence: result.confidence || 'medium',
       comment: comment,
-      breakdown: Array.isArray(result.breakdown) ? result.breakdown : []
+      breakdown
     };
   }
 

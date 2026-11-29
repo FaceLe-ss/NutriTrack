@@ -584,36 +584,43 @@ class NutriApp {
       return;
     }
 
-    container.innerHTML = meals.map((m) => {
-      const typeEmoji = this.getMealEmoji(m.type);
-      const thumbContent = m.photo
-        ? `<img src="${m.photo}" alt="${this.escapeHtml(m.name)}" class="meal-thumb" />`
-        : `<div class="meal-thumb">${typeEmoji}</div>`;
+    container.innerHTML = meals.map((m) => this.renderMealCardHtml(m)).join('');
+  }
 
-      return `
-        <div class="meal-card" onclick="window.app.openMealDetailModal('${m.id}')">
-          ${thumbContent}
-          <div class="meal-info">
-            <div class="meal-title-row">
-              <span class="meal-title">${this.escapeHtml(m.name)}</span>
-              <span class="meal-cals">${m.calories} ккал</span>
-            </div>
-            <div class="meal-meta-row">
-              <span>${m.type} · ${m.time}</span>
-              <span>·</span>
-              <span>${m.weight_g}г</span>
-              <span class="meal-xe-pill">🏷️ ${m.bread_units} ХЕ</span>
-            </div>
-            <div class="meal-macros-row">
-              <span>Б: ${m.protein}г</span>
-              <span>Ж: ${m.fat}г</span>
-              <span>У: ${m.carbs}г</span>
-            </div>
-            ${m.comment ? `<div style="font-size:11px;color:var(--text-muted);margin-top:3px;font-style:italic;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">💬 ${this.escapeHtml(m.comment)}</div>` : ''}
+  renderMealCardHtml(m) {
+    const typeEmoji = this.getMealEmoji(m.type);
+    const thumbContent = m.photo
+      ? `<img src="${m.photo}" alt="${this.escapeHtml(m.name)}" class="meal-thumb" />`
+      : `<div class="meal-thumb">${typeEmoji}</div>`;
+
+    const breakdownPreview = Array.isArray(m.breakdown) && m.breakdown.length > 1
+      ? `<div class="meal-breakdown-preview">🧾 ${m.breakdown.map((b) => `${this.escapeHtml(b.item || b.name || 'Продукт')} (${Math.round(Number(b.weight_g) || 0)}г)`).join(', ')}</div>`
+      : '';
+
+    return `
+      <div class="meal-card" onclick="window.app.openMealDetailModal('${m.id}')">
+        ${thumbContent}
+        <div class="meal-info">
+          <div class="meal-title-row">
+            <span class="meal-title">${this.escapeHtml(m.name)}</span>
+            <span class="meal-cals">${m.calories} ккал</span>
           </div>
+          <div class="meal-meta-row">
+            <span>${m.type} · ${m.time}</span>
+            <span>·</span>
+            <span>${m.weight_g}г</span>
+            <span class="meal-xe-pill">🏷️ ${m.bread_units} ХЕ</span>
+          </div>
+          <div class="meal-macros-row">
+            <span>Б: ${m.protein}г</span>
+            <span>Ж: ${m.fat}г</span>
+            <span>У: ${m.carbs}г</span>
+          </div>
+          ${breakdownPreview}
+          ${m.comment ? `<div style="font-size:11px;color:var(--text-muted);margin-top:3px;font-style:italic;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">💬 ${this.escapeHtml(m.comment)}</div>` : ''}
         </div>
-      `;
-    }).join('');
+      </div>
+    `;
   }
 
   getMealEmoji(type) {
@@ -1171,6 +1178,192 @@ class NutriApp {
 
   // --- VERIFICATION & EDIT MODAL ---
 
+  formatBreakdownMetaHtml(item, fallbackXeRatio = 10) {
+    const cal = Math.round(Number(item.calories) || 0);
+    const carbs = Math.round((Number(item.carbs_g) || 0) * 10) / 10;
+    const xe = item.bread_units !== undefined && item.bread_units !== null
+      ? Number(item.bread_units)
+      : Number((carbs / fallbackXeRatio).toFixed(1));
+
+    const parts = [`<span class="bd-cal">${cal} ккал</span>`];
+    if (item.protein_g !== undefined && item.protein_g !== null) {
+      parts.push(`<span class="bd-prot">Б: ${Math.round((Number(item.protein_g) || 0) * 10) / 10}г</span>`);
+    }
+    if (item.fat_g !== undefined && item.fat_g !== null) {
+      parts.push(`<span class="bd-fat">Ж: ${Math.round((Number(item.fat_g) || 0) * 10) / 10}г</span>`);
+    }
+    parts.push(`<span class="bd-carbs">У: ${carbs}г</span>`);
+    parts.push(`<span class="bd-xe">🏷️ ${xe} ХЕ</span>`);
+    return parts.join('<span class="bd-dot">·</span>');
+  }
+
+  initVerificationBreakdown(scanData) {
+    const xeRatio = Number(this.settings?.xe_ratio) || 10;
+    const rawItems = Array.isArray(scanData.breakdown) && scanData.breakdown.length > 0
+      ? scanData.breakdown
+      : ((Number(scanData.weight_g) > 0 || Number(scanData.calories) > 0)
+          ? [{
+              item: scanData.dish_name || 'Блюдо',
+              weight_g: Number(scanData.weight_g) || 0,
+              calories: Number(scanData.calories) || 0,
+              protein_g: Number(scanData.protein_g) || 0,
+              fat_g: Number(scanData.fat_g) || 0,
+              carbs_g: Number(scanData.carbs_g) || 0,
+              bread_units: Number(((Number(scanData.carbs_g) || 0) / xeRatio).toFixed(1))
+            }]
+          : []);
+
+    this.verificationBreakdown = rawItems.map((entry) => {
+      const w = Math.max(0, Number(entry.weight_g) || 0);
+      const baseW = w > 0 ? w : 100;
+      const cal = Math.max(0, Number(entry.calories) || 0);
+      const prot = Math.max(0, Number(entry.protein_g) || 0);
+      const fat = Math.max(0, Number(entry.fat_g) || 0);
+      const carbs = Math.max(0, Number(entry.carbs_g) || 0);
+
+      return {
+        item: (entry.item || entry.name || 'Продукт').toString().trim() || 'Продукт',
+        weight_g: Math.round(w),
+        calories: Math.round(cal),
+        protein_g: Math.round(prot * 10) / 10,
+        fat_g: Math.round(fat * 10) / 10,
+        carbs_g: Math.round(carbs * 10) / 10,
+        bread_units: Number((carbs / xeRatio).toFixed(1)),
+        caloriesPerGram: cal / baseW,
+        proteinPerGram: prot / baseW,
+        fatPerGram: fat / baseW,
+        carbsPerGram: carbs / baseW
+      };
+    });
+
+    this.renderVerificationBreakdown();
+  }
+
+  renderVerificationBreakdown() {
+    const section = document.getElementById('scanBreakdownSection');
+    const list = document.getElementById('scanBreakdownList');
+    const countEl = document.getElementById('scanBreakdownCount');
+    if (!section || !list) return;
+
+    const items = this.verificationBreakdown || [];
+    if (items.length === 0) {
+      section.style.display = 'none';
+      list.innerHTML = '';
+      return;
+    }
+
+    const xeRatio = Number(this.settings?.xe_ratio) || 10;
+    const canDelete = items.length > 1;
+    section.style.display = 'flex';
+    if (countEl) countEl.textContent = String(items.length);
+
+    list.innerHTML = items.map((b, idx) => `
+      <div class="breakdown-row">
+        <div class="breakdown-row-top">
+          <div class="breakdown-item-name">${this.escapeHtml(b.item)}</div>
+          <div class="breakdown-row-controls">
+            <div class="breakdown-weight-box">
+              <input
+                type="number"
+                min="0"
+                step="1"
+                inputmode="decimal"
+                class="breakdown-weight-input"
+                id="scanBreakdownWeight_${idx}"
+                value="${b.weight_g}"
+                oninput="window.app.onBreakdownWeightChange(${idx}, this.value)"
+                aria-label="Вес ${this.escapeHtml(b.item)}"
+              />
+              <span class="breakdown-weight-unit">г</span>
+            </div>
+            ${canDelete ? `<button type="button" class="breakdown-remove-btn" onclick="window.app.removeVerificationBreakdownItem(${idx})" title="Убрать продукт">✕</button>` : ''}
+          </div>
+        </div>
+        <div class="breakdown-item-meta" id="scanBreakdownMeta_${idx}">
+          ${this.formatBreakdownMetaHtml(b, xeRatio)}
+        </div>
+      </div>
+    `).join('');
+  }
+
+  onBreakdownWeightChange(idx, newWeightStr) {
+    const entry = this.verificationBreakdown?.[idx];
+    if (!entry) return;
+
+    const parsed = Number(newWeightStr);
+    const newWeight = isNaN(parsed) || parsed < 0 ? 0 : parsed;
+    const xeRatio = Number(this.settings?.xe_ratio) || 10;
+
+    entry.weight_g = Math.round(newWeight);
+    entry.calories = Math.round(newWeight * entry.caloriesPerGram);
+    entry.protein_g = Math.round(newWeight * entry.proteinPerGram * 10) / 10;
+    entry.fat_g = Math.round(newWeight * entry.fatPerGram * 10) / 10;
+    entry.carbs_g = Math.round(newWeight * entry.carbsPerGram * 10) / 10;
+    entry.bread_units = Number((entry.carbs_g / xeRatio).toFixed(1));
+
+    // Update only the row details in place so iOS input focus stays intact while typing
+    const metaEl = document.getElementById(`scanBreakdownMeta_${idx}`);
+    if (metaEl) {
+      metaEl.innerHTML = this.formatBreakdownMetaHtml(entry, xeRatio);
+    }
+
+    this.recalculateVerificationFromBreakdown();
+  }
+
+  removeVerificationBreakdownItem(idx) {
+    if (!this.verificationBreakdown || this.verificationBreakdown.length <= 1) return;
+    this.verificationBreakdown.splice(idx, 1);
+    this.renderVerificationBreakdown();
+    this.recalculateVerificationFromBreakdown();
+  }
+
+  recalculateVerificationFromBreakdown() {
+    const items = this.verificationBreakdown || [];
+    if (items.length === 0) return;
+
+    const totalWeight = Math.round(items.reduce((s, b) => s + (Number(b.weight_g) || 0), 0));
+    const totalCalories = Math.round(items.reduce((s, b) => s + (Number(b.calories) || 0), 0));
+    const totalProtein = Math.round(items.reduce((s, b) => s + (Number(b.protein_g) || 0), 0) * 10) / 10;
+    const totalFat = Math.round(items.reduce((s, b) => s + (Number(b.fat_g) || 0), 0) * 10) / 10;
+    const totalCarbs = Math.round(items.reduce((s, b) => s + (Number(b.carbs_g) || 0), 0) * 10) / 10;
+
+    const weightInput = document.getElementById('scanWeightInput');
+    const calInput = document.getElementById('scanCaloriesInput');
+    const protInput = document.getElementById('scanProteinInput');
+    const fatInput = document.getElementById('scanFatInput');
+    const carbsInput = document.getElementById('scanCarbsInput');
+
+    if (weightInput) weightInput.value = totalWeight;
+    if (calInput) calInput.value = totalCalories;
+    if (protInput) protInput.value = totalProtein;
+    if (fatInput) fatInput.value = totalFat;
+    if (carbsInput) carbsInput.value = totalCarbs;
+
+    const baseW = totalWeight > 0 ? totalWeight : 1;
+    this.baseVerificationData = {
+      baseWeight: baseW,
+      caloriesPerGram: totalCalories / baseW,
+      proteinPerGram: totalProtein / baseW,
+      fatPerGram: totalFat / baseW,
+      carbsPerGram: totalCarbs / baseW
+    };
+
+    this.updateVerificationInsulin(totalCarbs);
+  }
+
+  getCleanedVerificationBreakdown() {
+    const xeRatio = Number(this.settings?.xe_ratio) || 10;
+    return (this.verificationBreakdown || []).map((b) => ({
+      item: b.item,
+      weight_g: Math.max(0, Math.round(Number(b.weight_g) || 0)),
+      calories: Math.max(0, Math.round(Number(b.calories) || 0)),
+      protein_g: Math.round((Number(b.protein_g) || 0) * 10) / 10,
+      fat_g: Math.round((Number(b.fat_g) || 0) * 10) / 10,
+      carbs_g: Math.round((Number(b.carbs_g) || 0) * 10) / 10,
+      bread_units: Number(((Number(b.carbs_g) || 0) / xeRatio).toFixed(1))
+    }));
+  }
+
   onScanWeightChange(newWeightStr) {
     if (!this.baseVerificationData) return;
     const weight = Number(newWeightStr);
@@ -1191,6 +1384,24 @@ class NutriApp {
     if (protInput) protInput.value = newProtein;
     if (fatInput) fatInput.value = newFat;
     if (carbsInput) carbsInput.value = newCarbs;
+
+    if (this.verificationBreakdown && this.verificationBreakdown.length > 0) {
+      const currentSumW = this.verificationBreakdown.reduce((s, b) => s + (Number(b.weight_g) || 0), 0);
+      const scaleBase = currentSumW > 0 ? currentSumW : this.baseVerificationData.baseWeight;
+      const factor = scaleBase > 0 ? (weight / scaleBase) : 1;
+      const xeRatio = Number(this.settings?.xe_ratio) || 10;
+
+      this.verificationBreakdown.forEach((b) => {
+        const scaledW = Math.max(0, Math.round((Number(b.weight_g) || 0) * factor));
+        b.weight_g = scaledW;
+        b.calories = Math.round(scaledW * b.caloriesPerGram);
+        b.protein_g = Math.round(scaledW * b.proteinPerGram * 10) / 10;
+        b.fat_g = Math.round(scaledW * b.fatPerGram * 10) / 10;
+        b.carbs_g = Math.round(scaledW * b.carbsPerGram * 10) / 10;
+        b.bread_units = Number((b.carbs_g / xeRatio).toFixed(1));
+      });
+      this.renderVerificationBreakdown();
+    }
 
     this.updateVerificationInsulin(newCarbs);
   }
@@ -1234,6 +1445,8 @@ class NutriApp {
     document.getElementById('scanFatInput').value = scanData.fat_g || 0;
     document.getElementById('scanCarbsInput').value = scanData.carbs_g || 0;
 
+    this.initVerificationBreakdown(scanData);
+
     // Set active meal type pill & update XE/Insulin recommendations dynamically
     const initialMealType = scanData.mealType || window.NutriStorage.detectMealType();
     this.selectVerificationMealType(initialMealType);
@@ -1270,6 +1483,7 @@ class NutriApp {
     document.getElementById('verifyModalOverlay').classList.remove('active');
     this.tempScanResult = null;
     this.baseVerificationData = null;
+    this.verificationBreakdown = [];
     this.selectedVerificationMealType = null;
   }
 
@@ -1306,7 +1520,7 @@ class NutriApp {
       ai_advice: this.tempScanResult?.comment || '',
       comment: userComment,
       photo: this.tempScanResult?.photoThumbnail || null,
-      breakdown: this.tempScanResult?.breakdown || []
+      breakdown: this.getCleanedVerificationBreakdown()
     };
 
     await window.NutriStorage.addMeal(mealData);
@@ -1332,6 +1546,33 @@ class NutriApp {
     document.getElementById('detailMealProtein').textContent = `${meal.protein}г`;
     document.getElementById('detailMealFat').textContent = `${meal.fat}г`;
     document.getElementById('detailMealCarbs').textContent = `${meal.carbs}г`;
+
+    // Render detailed per-ingredient breakdown in Meal Detail / History
+    const breakdownSection = document.getElementById('detailMealBreakdownSection');
+    const breakdownList = document.getElementById('detailMealBreakdownList');
+    const breakdownCount = document.getElementById('detailMealBreakdownCount');
+    if (breakdownSection && breakdownList) {
+      const items = Array.isArray(meal.breakdown) ? meal.breakdown : [];
+      if (items.length > 0) {
+        const xeRatio = Number(this.settings?.xe_ratio) || 10;
+        breakdownSection.style.display = 'flex';
+        if (breakdownCount) breakdownCount.textContent = String(items.length);
+        breakdownList.innerHTML = items.map((b) => `
+          <div class="breakdown-row">
+            <div class="breakdown-row-top">
+              <div class="breakdown-item-name">${this.escapeHtml(b.item || b.name || 'Продукт')}</div>
+              <span class="breakdown-weight-pill">${Math.round(Number(b.weight_g) || 0)} г</span>
+            </div>
+            <div class="breakdown-item-meta">
+              ${this.formatBreakdownMetaHtml(b, xeRatio)}
+            </div>
+          </div>
+        `).join('');
+      } else {
+        breakdownSection.style.display = 'none';
+        breakdownList.innerHTML = '';
+      }
+    }
 
     // Populate editable comment
     const commentInput = document.getElementById('detailMealCommentInput');
@@ -1855,34 +2096,7 @@ class NutriApp {
       `;
 
       dayMeals.forEach((m) => {
-        const typeEmoji = this.getMealEmoji(m.type);
-        const thumbContent = m.photo
-          ? `<img src="${m.photo}" alt="${this.escapeHtml(m.name)}" class="meal-thumb" />`
-          : `<div class="meal-thumb">${typeEmoji}</div>`;
-
-        html += `
-          <div class="meal-card" onclick="window.app.openMealDetailModal('${m.id}')">
-            ${thumbContent}
-            <div class="meal-info">
-              <div class="meal-title-row">
-                <span class="meal-title">${this.escapeHtml(m.name)}</span>
-                <span class="meal-cals">${m.calories} ккал</span>
-              </div>
-              <div class="meal-meta-row">
-                <span>${m.type} · ${m.time}</span>
-                <span>·</span>
-                <span>${m.weight_g}г</span>
-                <span class="meal-xe-pill">🏷️ ${m.bread_units} ХЕ</span>
-              </div>
-              <div class="meal-macros-row">
-                <span>Б: ${m.protein}г</span>
-                <span>Ж: ${m.fat}г</span>
-                <span>У: ${m.carbs}г</span>
-              </div>
-              ${m.comment ? `<div style="font-size:11px;color:var(--text-muted);margin-top:3px;font-style:italic;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">💬 ${this.escapeHtml(m.comment)}</div>` : ''}
-            </div>
-          </div>
-        `;
+        html += this.renderMealCardHtml(m);
       });
     });
 

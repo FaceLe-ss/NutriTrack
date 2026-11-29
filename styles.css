@@ -1380,3 +1380,195 @@ body {
 .toggle-switch input:checked + .toggle-slider::before {
   transform: translateX(20px);
 }
+
+/* Meal Ingredients Breakdown (Verification + Detail / History) */
+.breakdown-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background-color: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  padding: 12px;
+}
+
+.breakdown-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.breakdown-section-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-main);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.breakdown-section-hint {
+  font-size: 10.5px;
+  color: var(--color-calories);
+  font-weight: 600;
+}
+
+.breakdown-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.breakdown-row {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.breakdown-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.breakdown-item-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-main);
+  line-height: 1.25;
+  flex: 1;
+  min-width: 0;
+  word-break: break-word;
+}
+
+.breakdown-row-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.breakdown-weight-box {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  background-color: var(--bg-primary);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  border-radius: 10px;
+  padding: 4px 8px;
+}
+
+.breakdown-weight-box:focus-within {
+  border-color: var(--color-calories);
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
+}
+
+.breakdown-weight-input {
+  width: 48px;
+  background: transparent;
+  border: none;
+  color: var(--text-main);
+  font-size: 14px;
+  font-weight: 800;
+  text-align: right;
+  outline: none;
+  padding: 0;
+  -moz-appearance: textfield;
+}
+
+.breakdown-weight-input::-webkit-inner-spin-button,
+.breakdown-weight-input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.breakdown-weight-unit {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.breakdown-remove-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  border: 1px solid rgba(239, 68, 68, 0.25);
+  background-color: rgba(239, 68, 68, 0.1);
+  color: #f87171;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.breakdown-remove-btn:active {
+  transform: scale(0.92);
+}
+
+.breakdown-weight-pill {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--text-main);
+  background-color: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 3px 8px;
+  flex-shrink: 0;
+}
+
+.breakdown-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--text-muted);
+}
+
+.breakdown-item-meta .bd-cal {
+  color: var(--color-calories);
+  font-weight: 700;
+}
+
+.breakdown-item-meta .bd-prot {
+  color: var(--color-protein);
+  font-weight: 600;
+}
+
+.breakdown-item-meta .bd-fat {
+  color: var(--color-fat);
+  font-weight: 600;
+}
+
+.breakdown-item-meta .bd-carbs {
+  color: var(--color-carbs);
+  font-weight: 600;
+}
+
+.breakdown-item-meta .bd-xe {
+  color: var(--color-xe);
+  font-weight: 700;
+}
+
+.breakdown-item-meta .bd-dot {
+  opacity: 0.45;
+}
+
+.meal-breakdown-preview {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
