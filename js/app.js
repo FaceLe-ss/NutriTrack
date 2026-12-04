@@ -418,10 +418,20 @@ class NutriApp {
   }
 
   renderXEBanner(summary) {
+    const plan = this.getDailyXEPlan(this.todayMeals);
+    const dailyTarget = Math.max(0.1, Number(plan.dailyTargetXE) || 16);
+    const consumed = Number(summary.bread_units) || 0;
+
     const xeElem = document.getElementById('todayTotalXE');
     if (xeElem) {
-      const plan = this.getDailyXEPlan(this.todayMeals);
-      xeElem.textContent = `${summary.bread_units} / ${plan.dailyTargetXE} ХЕ`;
+      xeElem.textContent = `${consumed} / ${plan.dailyTargetXE}`;
+    }
+
+    const xeBar = document.getElementById('todayXeBarFill');
+    if (xeBar) {
+      const pct = Math.min(100, Math.round((consumed / dailyTarget) * 100));
+      xeBar.style.width = `${pct}%`;
+      xeBar.style.backgroundColor = consumed > dailyTarget + 0.5 ? '#ef4444' : 'var(--color-xe)';
     }
   }
 
@@ -605,16 +615,14 @@ class NutriApp {
             <span class="meal-title">${this.escapeHtml(m.name)}</span>
             <span class="meal-cals">${m.calories} ккал</span>
           </div>
-          <div class="meal-meta-row">
-            <span>${m.type} · ${m.time}</span>
-            <span>·</span>
-            <span>${m.weight_g}г</span>
-            <span class="meal-xe-pill">🏷️ ${m.bread_units} ХЕ</span>
+          <div class="meal-meta-row" style="gap:6px;">
+            <span>${m.type} · ${m.time} · ${m.weight_g}г</span>
+            <span style="color:var(--color-xe);font-weight:700;">· ${m.bread_units} ХЕ</span>
           </div>
           <div class="meal-macros-row">
-            <span>Б: ${m.protein}г</span>
-            <span>Ж: ${m.fat}г</span>
-            <span>У: ${m.carbs}г</span>
+            <span>Б ${m.protein}г</span>
+            <span>Ж ${m.fat}г</span>
+            <span>У ${m.carbs}г</span>
           </div>
           ${breakdownPreview}
           ${m.comment ? `<div style="font-size:11px;color:var(--text-muted);margin-top:3px;font-style:italic;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">💬 ${this.escapeHtml(m.comment)}</div>` : ''}
@@ -1205,11 +1213,48 @@ class NutriApp {
     };
   }
 
+  toggleScanMealTypePicker() {
+    const selector = document.getElementById('scanMealTypeSelector');
+    if (!selector) return;
+    selector.style.display = selector.style.display === 'none' ? 'grid' : 'none';
+  }
+
+  toggleScanManualMacros(forceState = null) {
+    const panel = document.getElementById('scanManualMacroFields');
+    const btn = document.getElementById('toggleManualMacrosBtn');
+    if (!panel) return;
+
+    const shouldOpen = forceState !== null ? Boolean(forceState) : panel.style.display === 'none';
+    panel.style.display = shouldOpen ? 'grid' : 'none';
+    if (btn) {
+      btn.textContent = shouldOpen ? '✕ Скрыть КБЖУ' : '✏️ Изменить КБЖУ';
+    }
+  }
+
+  syncScanSummaryDisplays() {
+    const cal = Math.round(Number(document.getElementById('scanCaloriesInput')?.value) || 0);
+    const prot = Math.round((Number(document.getElementById('scanProteinInput')?.value) || 0) * 10) / 10;
+    const fat = Math.round((Number(document.getElementById('scanFatInput')?.value) || 0) * 10) / 10;
+    const carbs = Math.round((Number(document.getElementById('scanCarbsInput')?.value) || 0) * 10) / 10;
+
+    const calSummary = document.getElementById('scanCaloriesSummary');
+    const macroSummary = document.getElementById('scanMacrosSummary');
+    if (calSummary) calSummary.textContent = cal.toLocaleString('ru-RU');
+    if (macroSummary) macroSummary.textContent = `Б ${prot}г · Ж ${fat}г · У ${carbs}г`;
+  }
+
   selectVerificationMealType(mealType) {
     this.selectedVerificationMealType = mealType;
     document.querySelectorAll('#scanMealTypeSelector .meal-type-pill').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.mealType === mealType);
     });
+    const triggerLabel = document.getElementById('scanMealTypeTriggerLabel');
+    if (triggerLabel) {
+      triggerLabel.textContent = `${this.getMealEmoji(mealType)} ${mealType}`;
+    }
+    const selector = document.getElementById('scanMealTypeSelector');
+    if (selector) selector.style.display = 'none';
+
     const carbs = Math.max(0, Number(document.getElementById('scanCarbsInput')?.value) || 0);
     this.updateVerificationInsulin(carbs);
   }
@@ -1220,64 +1265,39 @@ class NutriApp {
     const xeDisplay = document.getElementById('scanBreadUnitsDisplay');
     if (xeDisplay) xeDisplay.textContent = `${xe} ХЕ`;
 
-    const xeFormulaLabel = document.getElementById('scanXeFormulaLabel');
-    if (xeFormulaLabel) {
-      xeFormulaLabel.textContent = `Рассчитано по формуле (${Math.round(carbs)}г / ${xeRatio}г)`;
-    }
-
-    // Update recommended XE for this meal slot and daily budget
+    // Update recommended XE verdict cleanly in one compact line
     const mealType = this.selectedVerificationMealType || window.NutriStorage.detectMealType();
     const plan = this.getDailyXEPlan(this.todayMeals);
     const mealTargetXE = plan.targetsByType[mealType] ?? 4.0;
     const alreadyInSlot = plan.consumedByType[mealType] || 0;
     const slotRemainingBefore = Number(Math.max(0, mealTargetXE - alreadyInSlot).toFixed(1));
     const projectedDailyTotal = Number((plan.totalConsumedXE + xe).toFixed(1));
-    const projectedDailyRemaining = Number((plan.dailyTargetXE - projectedDailyTotal).toFixed(1));
 
-    const mealNormLabel = document.getElementById('scanMealNormLabel');
-    const dailyRemLabel = document.getElementById('scanDailyRemainingLabel');
     const xeVerdict = document.getElementById('scanXeVerdict');
-
-    if (mealNormLabel) {
-      mealNormLabel.textContent = `Норма «${mealType}»: ~${mealTargetXE} ХЕ` + (alreadyInSlot > 0 ? ` (уже ${alreadyInSlot})` : '');
-    }
-    if (dailyRemLabel) {
-      dailyRemLabel.textContent = projectedDailyRemaining >= 0
-        ? `После приема ост.: ${projectedDailyRemaining} из ${plan.dailyTargetXE} ХЕ`
-        : `Перебор дня: +${Math.abs(projectedDailyRemaining)} ХЕ`;
-    }
     if (xeVerdict) {
       xeVerdict.classList.remove('ok', 'warn', 'excess');
       if (projectedDailyTotal > plan.dailyTargetXE + 0.5) {
         xeVerdict.classList.add('excess');
-        xeVerdict.textContent = `❗ Суточная норма ХЕ будет превышена (${projectedDailyTotal} из ${plan.dailyTargetXE} ХЕ)`;
+        xeVerdict.textContent = `❗ Перебор дня (${projectedDailyTotal}/${plan.dailyTargetXE} ХЕ)`;
       } else if (alreadyInSlot + xe > mealTargetXE + 0.8) {
         const diff = Number(((alreadyInSlot + xe) - mealTargetXE).toFixed(1));
         xeVerdict.classList.add('warn');
-        xeVerdict.textContent = `⚠️ Выше рекомендуемой нормы «${mealType}» на +${diff} ХЕ`;
+        xeVerdict.textContent = `⚠️ Выше нормы (+${diff} ХЕ)`;
       } else if (xe === 0) {
         xeVerdict.classList.add('ok');
-        xeVerdict.textContent = `✅ Безуглеводное блюдо (0 ХЕ)`;
+        xeVerdict.textContent = `✓ Безуглеводное блюдо`;
       } else {
         const leftAfter = Math.max(0, Number((slotRemainingBefore - xe).toFixed(1)));
         xeVerdict.classList.add('ok');
         xeVerdict.textContent = leftAfter > 0.2
-          ? `✅ В норме для «${mealType}» (останется еще ~${leftAfter} ХЕ)`
-          : `✅ Идеально попадает в норму «${mealType}»`;
+          ? `✓ В норме (ост. ~${leftAfter} ХЕ)`
+          : `✓ В норме приёма`;
       }
-    }
-
-    const mealTypeLabel = document.getElementById('scanMealTypeLabel');
-    if (mealTypeLabel) {
-      mealTypeLabel.textContent = this.settings?.insulin_enabled
-        ? 'Прием пищи (влияет на норму ХЕ и УК)'
-        : 'Прием пищи (влияет на норму ХЕ)';
     }
 
     const insulinCard = document.getElementById('scanInsulinCard');
     const insulinInput = document.getElementById('scanInsulinInput');
     const insulinFormula = document.getElementById('scanInsulinFormula');
-    const insulinContext = document.getElementById('scanInsulinContext');
 
     if (!this.settings?.insulin_enabled) {
       if (insulinCard) insulinCard.style.display = 'none';
@@ -1291,21 +1311,7 @@ class NutriApp {
       insulinInput.step = calc.step.toString();
     }
     if (insulinFormula) {
-      insulinFormula.textContent = `${calc.periodName}: ${xe} ХЕ × ${calc.icr} ед/ХЕ = ${calc.rawDose} → ${calc.dose} ед. (шаг ${calc.step} ед.)`;
-    }
-    if (insulinContext) {
-      const bolusAvg = Number(this.settings?.bolus_avg) || 7;
-      const basal = Number(this.settings?.basal_insulin) || 20;
-      const doseNum = Number(calc.dose) || 0;
-      if (xe === 0) {
-        insulinContext.textContent = `Базал: ${basal} ед. · Углеводов нет — подколка не требуется`;
-      } else if (doseNum > bolusAvg + 2) {
-        insulinContext.textContent = `Выше вашей обычной дозы (~${bolusAvg} ед.) — порция больше средней`;
-      } else if (doseNum < Math.max(1, bolusAvg - 2)) {
-        insulinContext.textContent = `Ниже вашей обычной дозы (~${bolusAvg} ед.) — легкий прием`;
-      } else {
-        insulinContext.textContent = `Соответствует вашей средней дозе (~${bolusAvg} ед. · Базал ${basal} ед.)`;
-      }
+      insulinFormula.textContent = `${calc.periodName} · УК ${calc.icr} · ${xe} ХЕ → ~${calc.dose} ед.`;
     }
   }
 
@@ -1527,6 +1533,7 @@ class NutriApp {
       carbsPerGram: totalCarbs / baseW
     };
 
+    this.syncScanSummaryDisplays();
     this.updateVerificationInsulin(totalCarbs);
   }
 
@@ -1602,6 +1609,7 @@ class NutriApp {
     if (fatInput) fatInput.value = newFat;
     if (carbsInput) carbsInput.value = newCarbs;
 
+    this.syncScanSummaryDisplays();
     this.updateVerificationInsulin(newCarbs);
   }
 
@@ -1619,6 +1627,8 @@ class NutriApp {
       fatPerGram: fat / weight,
       carbsPerGram: carbs / weight
     };
+
+    this.syncScanSummaryDisplays();
   }
 
   openScanVerificationModal(scanData) {
@@ -1644,7 +1654,9 @@ class NutriApp {
     document.getElementById('scanFatInput').value = scanData.fat_g || 0;
     document.getElementById('scanCarbsInput').value = scanData.carbs_g || 0;
 
+    this.toggleScanManualMacros(false);
     this.initVerificationBreakdown(scanData);
+    this.syncScanSummaryDisplays();
 
     // Set active meal type pill & update XE/Insulin recommendations dynamically
     const initialMealType = scanData.mealType || window.NutriStorage.detectMealType();

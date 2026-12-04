@@ -10,12 +10,12 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="NutriTrack">
-  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=33">
-  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=33">
-  <link rel="icon" type="image/png" sizes="512x512" href="./icons/icon-512.png?v=33">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=34">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=34">
+  <link rel="icon" type="image/png" sizes="512x512" href="./icons/icon-512.png?v=34">
   
-  <link rel="manifest" href="./manifest.json?v=33">
-  <link rel="stylesheet" href="./styles.css?v=33">
+  <link rel="manifest" href="./manifest.json?v=34">
+  <link rel="stylesheet" href="./styles.css?v=34">
 </head>
 <body>
 
@@ -49,8 +49,8 @@
     <!-- Scrollable Content -->
     <main class="app-content">
 
-      <!-- Date Navigator Bar -->
-      <div class="date-navigator">
+      <!-- Compact Borderless Date Navigator -->
+      <div class="date-navigator date-navigator-airy">
         <button class="date-nav-btn" onclick="window.app.changeDate(-1)" aria-label="Предыдущий день">❮</button>
         <div class="date-nav-label" onclick="window.app.openDatePicker()">
           <span id="dateNavText">Сегодня</span>
@@ -61,92 +61,87 @@
         <button class="date-nav-btn" onclick="window.app.changeDate(1)" aria-label="Следующий день">❯</button>
       </div>
 
-      <!-- SECTION 1: Calorie Ring Gauge -->
-      <section class="card calorie-gauge-card">
-        <div class="gauge-wrapper">
-          <svg class="gauge-svg" viewBox="0 0 120 120">
-            <circle cx="60" cy="60" r="50" stroke-width="9" class="gauge-bg-circle" />
-            <circle id="gaugeCircleProgress" cx="60" cy="60" r="50" stroke-width="9" class="gauge-progress-circle" />
-          </svg>
-          <div class="gauge-inner-text">
-            <span class="gauge-remaining-num" id="gaugeRemainingNumber">0</span>
-            <span class="gauge-remaining-label" id="gaugeRemainingLabel">осталось</span>
+      <!-- SECTION 1: Unified Airy Hero Summary (Ring + XE Progress + Borderless Macros) -->
+      <section class="card hero-summary-card">
+        <div class="hero-top-row">
+          <div class="gauge-wrapper">
+            <svg class="gauge-svg" viewBox="0 0 120 120">
+              <circle cx="60" cy="60" r="50" stroke-width="9" class="gauge-bg-circle" />
+              <circle id="gaugeCircleProgress" cx="60" cy="60" r="50" stroke-width="9" class="gauge-progress-circle" />
+            </svg>
+            <div class="gauge-inner-text">
+              <span class="gauge-remaining-num" id="gaugeRemainingNumber">0</span>
+              <span class="gauge-remaining-label" id="gaugeRemainingLabel">осталось</span>
+            </div>
+          </div>
+
+          <div class="hero-stats-col">
+            <div>
+              <div class="stat-item-label">Съедено</div>
+              <div class="hero-cals-line">
+                <span id="gaugeConsumedNumber">0</span>
+                <small>из <span id="gaugeTargetNumber">2 100</span> ккал</small>
+              </div>
+              <div id="gaugeExcessNotice" style="display:none;font-size:11px;font-weight:700;color:#ef4444;margin-top:2px;"></div>
+            </div>
+
+            <button type="button" class="hero-xe-trigger" onclick="window.app.openXePlanModal()" title="Нажмите, чтобы посмотреть норму ХЕ и распределение по приёмам пищи">
+              <div class="hero-xe-row">
+                <span class="hero-xe-label">ХЕ за день <span style="opacity:0.7;font-size:10px;">▾</span></span>
+                <span class="hero-xe-value" id="todayTotalXE">0 / 22</span>
+              </div>
+              <div class="hero-xe-track">
+                <div id="todayXeBarFill" class="hero-xe-fill" style="width:0%;"></div>
+              </div>
+            </button>
           </div>
         </div>
 
-        <div class="gauge-stats">
-          <div>
-            <div class="stat-item-label">Употреблено</div>
-            <div class="stat-item-val"><span id="gaugeConsumedNumber">0</span> <small>ккал</small> <span id="gaugeConsumedXE" style="font-size:13px;color:var(--color-xe);font-weight:700;">· 0 ХЕ</span></div>
-            <div id="gaugeExcessNotice" style="display:none;font-size:11px;font-weight:700;color:#ef4444;margin-top:2px;"></div>
-          </div>
-          <div class="divider"></div>
-          <div>
-            <div class="stat-item-label">Дневная цель</div>
-            <div class="stat-item-val"><span id="gaugeTargetNumber">2 100</span> <small>ккал</small></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- SECTION 2: Macros (КБЖУ и ХЕ) -->
-      <section>
-        <div class="section-header">
-          <span class="section-title">Макронутриенты</span>
-          <div class="macro-xe-pill" onclick="window.app.openXePlanModal()" title="Нажмите, чтобы посмотреть норму ХЕ и распределение по приемам пищи">
-            <span>🏷️</span>
-            <span id="todayTotalXE">0 / 22 ХЕ</span>
-            <span style="opacity:0.75;font-size:9px;">▾</span>
-          </div>
-        </div>
-        
-        <div class="macros-grid">
+        <div class="hero-macros-row">
           <!-- Белки -->
-          <div class="macro-box">
-            <div class="macro-box-header">
+          <div class="hero-macro-col">
+            <div class="hero-macro-head">
               <span class="macro-name" style="color:var(--color-protein);">Белки</span>
               <span id="proteinPercent" class="macro-pct">0%</span>
             </div>
-            <div class="macro-box-val" id="proteinCurrentVal">0 <small>/ 140г</small></div>
-            <div class="macro-bar-track">
+            <div class="macro-bar-track hero-macro-bar">
               <div id="proteinBarFill" class="macro-bar-fill" style="background-color:var(--color-protein);width:0%;"></div>
             </div>
+            <div class="hero-macro-val" id="proteinCurrentVal">0 <small>/ 140г</small></div>
           </div>
 
           <!-- Жиры -->
-          <div class="macro-box">
-            <div class="macro-box-header">
+          <div class="hero-macro-col">
+            <div class="hero-macro-head">
               <span class="macro-name" style="color:var(--color-fat);">Жиры</span>
               <span id="fatPercent" class="macro-pct">0%</span>
             </div>
-            <div class="macro-box-val" id="fatCurrentVal">0 <small>/ 70г</small></div>
-            <div class="macro-bar-track">
+            <div class="macro-bar-track hero-macro-bar">
               <div id="fatBarFill" class="macro-bar-fill" style="background-color:var(--color-fat);width:0%;"></div>
             </div>
+            <div class="hero-macro-val" id="fatCurrentVal">0 <small>/ 70г</small></div>
           </div>
 
           <!-- Углеводы -->
-          <div class="macro-box">
-            <div class="macro-box-header">
+          <div class="hero-macro-col">
+            <div class="hero-macro-head">
               <span class="macro-name" style="color:var(--color-carbs);">Углеводы</span>
               <span id="carbsPercent" class="macro-pct">0%</span>
             </div>
-            <div class="macro-box-val" id="carbsCurrentVal">0 <small>/ 220г</small></div>
-            <div class="macro-bar-track">
+            <div class="macro-bar-track hero-macro-bar">
               <div id="carbsBarFill" class="macro-bar-fill" style="background-color:var(--color-carbs);width:0%;"></div>
             </div>
+            <div class="hero-macro-val" id="carbsCurrentVal">0 <small>/ 220г</small></div>
             <span id="carbsCurrentXE" style="display:none;">0 ХЕ</span>
           </div>
         </div>
-
-        <!-- Compact 4-meal XE schedule strip -->
-        <div id="mealXeStrip" class="meal-xe-strip" onclick="window.app.openXePlanModal()" title="Нажмите для подробного плана ХЕ"></div>
       </section>
 
-      <!-- SECTION 3: Today's Meals List -->
+      <!-- SECTION 2: Today's Meals List -->
       <section class="meals-section">
         <div class="section-header">
-          <span class="section-title">Приемы пищи сегодня</span>
-          <span class="section-title" id="mealsCountLabel" style="font-weight:400;text-transform:none;">0 блюд</span>
+          <span class="section-title">Приёмы пищи сегодня</span>
+          <span class="section-title" id="mealsCountLabel" style="font-weight:500;text-transform:none;">0 блюд</span>
         </div>
 
         <div id="mealsContainer">
@@ -189,89 +184,91 @@
     <!-- Hidden Native Camera Input for iOS -->
     <input type="file" id="cameraInput" accept="image/*" capture="environment" style="display:none;" />
 
-    <!-- MODAL 1: Scan Verification & Confirmation -->
+    <!-- MODAL 1: Scan Verification & Confirmation (Airy Layout) -->
     <div class="modal-overlay" id="verifyModalOverlay">
-      <div class="bottom-sheet">
+      <div class="bottom-sheet verify-sheet-airy">
         <div class="sheet-drag-handle"></div>
         <div class="sheet-header">
-          <h2 class="sheet-title">Результат распознавания</h2>
-          <button class="icon-btn" style="width:32px;height:32px;" onclick="window.app.closeVerifyModal()">✕</button>
+          <h2 class="sheet-title" style="font-size:16px;">Результат</h2>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <button type="button" id="scanMealTypeTriggerBtn" class="scan-mealtype-chip" onclick="window.app.toggleScanMealTypePicker()">
+              <span id="scanMealTypeTriggerLabel">🥗 Обед</span>
+              <span style="opacity:0.7;font-size:10px;">▾</span>
+            </button>
+            <button class="icon-btn" style="width:32px;height:32px;" onclick="window.app.closeVerifyModal()">✕</button>
+          </div>
+        </div>
+
+        <!-- Expandable Meal Type Pills (collapsed by default to keep UI clean) -->
+        <div class="meal-type-pills" id="scanMealTypeSelector" style="display:none;">
+          <button type="button" class="meal-type-pill" data-meal-type="Завтрак" onclick="window.app.selectVerificationMealType('Завтрак')">🥣 Завтрак</button>
+          <button type="button" class="meal-type-pill" data-meal-type="Обед" onclick="window.app.selectVerificationMealType('Обед')">🥗 Обед</button>
+          <button type="button" class="meal-type-pill" data-meal-type="Ужин" onclick="window.app.selectVerificationMealType('Ужин')">🍲 Ужин</button>
+          <button type="button" class="meal-type-pill" data-meal-type="Перекус" onclick="window.app.selectVerificationMealType('Перекус')">☕ Перекус</button>
         </div>
 
         <div id="scanPhotoPreview" style="display:none;"></div>
 
-        <div class="form-group">
-          <label class="form-label" id="scanMealTypeLabel">Прием пищи (влияет на норму ХЕ)</label>
-          <div class="meal-type-pills" id="scanMealTypeSelector">
-            <button type="button" class="meal-type-pill" data-meal-type="Завтрак" onclick="window.app.selectVerificationMealType('Завтрак')">🥣 Завтрак</button>
-            <button type="button" class="meal-type-pill" data-meal-type="Обед" onclick="window.app.selectVerificationMealType('Обед')">🥗 Обед</button>
-            <button type="button" class="meal-type-pill" data-meal-type="Ужин" onclick="window.app.selectVerificationMealType('Ужин')">🍲 Ужин</button>
-            <button type="button" class="meal-type-pill" data-meal-type="Перекус" onclick="window.app.selectVerificationMealType('Перекус')">☕ Перекус</button>
+        <!-- Editable Dish Title -->
+        <input type="text" id="scanDishNameInput" class="scan-title-input" placeholder="Название блюда" aria-label="Название блюда" />
+
+        <!-- Single Clean Airy Summary Card (Calories, Macros, XE, Weight, Toggle Manual Macros) -->
+        <div class="scan-summary-card">
+          <div class="scan-summary-top">
+            <div style="min-width:0;">
+              <div class="scan-cal-row">
+                <span id="scanCaloriesSummary" class="scan-cal-big">0</span>
+                <span class="scan-cal-unit">ккал</span>
+              </div>
+              <div id="scanMacrosSummary" class="scan-macros-sub">Б 0г · Ж 0г · У 0г</div>
+            </div>
+            <div class="scan-xe-right">
+              <div id="scanBreadUnitsDisplay" class="scan-xe-big">0 ХЕ</div>
+              <div id="scanXeVerdict" class="xe-rec-status ok scan-xe-verdict-compact">✅ В норме</div>
+            </div>
           </div>
-        </div>
 
-        <div class="form-group">
-          <label class="form-label">Название блюда</label>
-          <input type="text" id="scanDishNameInput" class="form-input" placeholder="Название блюда" />
-        </div>
-
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end;">
-          <div class="form-group">
-            <label class="form-label" style="display:flex;justify-content:space-between;align-items:center;gap:4px;white-space:nowrap;">
-              <span>Вес (г)</span>
-              <span style="font-size:10px;color:var(--color-calories);font-weight:700;">⚡ авто</span>
+          <div class="scan-summary-footer">
+            <label class="scan-inline-weight" for="scanWeightInput">
+              <span class="scan-weight-prefix">Вес:</span>
+              <input type="number" step="any" id="scanWeightInput" class="scan-weight-inline-input" />
+              <span class="scan-weight-suffix">г ⚡</span>
             </label>
-            <input type="number" step="any" id="scanWeightInput" class="form-input" />
+            <button type="button" id="toggleManualMacrosBtn" class="scan-edit-macros-btn" onclick="window.app.toggleScanManualMacros()">
+              ✏️ Изменить КБЖУ
+            </button>
           </div>
-          <div class="form-group">
-            <label class="form-label" style="white-space:nowrap;">Калории (ккал)</label>
-            <input type="number" id="scanCaloriesInput" class="form-input" style="font-weight:700;color:var(--color-calories);" />
-          </div>
-        </div>
 
-        <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:8px;">
-          <div class="form-group">
-            <label class="form-label">Белки (г)</label>
-            <input type="number" step="any" id="scanProteinInput" class="form-input" />
-          </div>
-          <div class="form-group">
-            <label class="form-label">Жиры (г)</label>
-            <input type="number" step="any" id="scanFatInput" class="form-input" />
-          </div>
-          <div class="form-group">
-            <label class="form-label">Углеводы (г)</label>
-            <input type="number" step="any" id="scanCarbsInput" class="form-input" />
-          </div>
-        </div>
-
-        <!-- Calculated XE & Meal Recommendation Widget in Verification Modal -->
-        <div style="background-color:rgba(249, 115, 22, 0.12);border:1px solid rgba(249, 115, 22, 0.3);border-radius:14px;padding:12px;">
-          <div style="display:flex;align-items:center;justify-content:space-between;">
-            <div>
-              <div style="font-size:12px;font-weight:700;color:var(--color-xe);">Хлебные Единицы блюда</div>
-              <div style="font-size:10px;color:var(--text-muted);" id="scanXeFormulaLabel">Рассчитано по формуле (Углеводы / 10)</div>
+          <!-- Hidden by default: Full Manual Macros Editor -->
+          <div id="scanManualMacroFields" class="scan-manual-grid" style="display:none;">
+            <div class="form-group">
+              <label class="form-label" style="font-size:10.5px;">Ккал</label>
+              <input type="number" id="scanCaloriesInput" class="form-input scan-manual-input" style="font-weight:700;color:var(--color-calories);" />
             </div>
-            <div id="scanBreadUnitsDisplay" style="font-size:20px;font-weight:900;color:var(--color-xe);">0 ХЕ</div>
-          </div>
-          <div class="xe-rec-row" id="scanXeRecommendationRow">
-            <div class="xe-rec-meta">
-              <span id="scanMealNormLabel">Норма на прием: ~5.5 ХЕ</span>
-              <span id="scanDailyRemainingLabel">Остаток дня: 22 ХЕ</span>
+            <div class="form-group">
+              <label class="form-label" style="font-size:10.5px;">Белки</label>
+              <input type="number" step="any" id="scanProteinInput" class="form-input scan-manual-input" />
             </div>
-            <div id="scanXeVerdict" class="xe-rec-status ok">✅ Вписывается в норму приема</div>
+            <div class="form-group">
+              <label class="form-label" style="font-size:10.5px;">Жиры</label>
+              <input type="number" step="any" id="scanFatInput" class="form-input scan-manual-input" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" style="font-size:10.5px;">Углев.</label>
+              <input type="number" step="any" id="scanCarbsInput" class="form-input scan-manual-input" />
+            </div>
           </div>
         </div>
 
-        <!-- Calculated Insulin Dose Widget in Verification Modal -->
-        <div id="scanInsulinCard" style="background-color:rgba(14, 165, 233, 0.12);border:1px solid rgba(14, 165, 233, 0.3);border-radius:14px;padding:12px;display:flex;align-items:center;justify-content:space-between;margin-top:8px;">
-          <div style="flex:1;padding-right:8px;">
-            <div style="font-size:12px;font-weight:700;color:var(--color-protein);">💉 Рекомендуемый болюс инсулина</div>
-            <div id="scanInsulinFormula" style="font-size:10px;color:var(--text-muted);line-height:1.3;margin-top:2px;">Расчет по углеводному коэффициенту</div>
-            <div id="scanInsulinContext" style="font-size:10px;color:var(--color-protein);line-height:1.3;margin-top:3px;font-weight:600;"></div>
+        <!-- Compact Airy Insulin Row (strictly visible only when insulin_enabled === true) -->
+        <div id="scanInsulinCard" class="scan-insulin-strip" style="display:none;">
+          <div style="flex:1;min-width:0;">
+            <div class="scan-insulin-title">💉 Болюс инсулина</div>
+            <div id="scanInsulinFormula" class="scan-insulin-sub">Расчет по УК</div>
           </div>
-          <div style="display:flex;align-items:center;gap:4px;">
-            <input type="number" step="0.5" id="scanInsulinInput" class="form-input" style="width:75px;font-size:18px;font-weight:900;text-align:center;color:var(--color-protein);padding:6px 4px;" value="0" />
-            <span style="font-size:13px;font-weight:700;color:var(--color-protein);">ед.</span>
+          <div class="scan-insulin-pill">
+            <input type="number" step="0.5" id="scanInsulinInput" class="scan-insulin-input" value="0" />
+            <span class="scan-insulin-unit">ед.</span>
           </div>
         </div>
 
@@ -279,18 +276,15 @@
         <div id="scanBreakdownSection" class="breakdown-section" style="display:none;">
           <div class="breakdown-section-header">
             <span class="breakdown-section-title">🧾 Состав блюда (<span id="scanBreakdownCount">0</span>)</span>
-            <span class="breakdown-section-hint">Поправьте вес (г) — итог пересчитается</span>
+            <span class="breakdown-section-hint">Поправьте граммы</span>
           </div>
           <div id="scanBreakdownList" class="breakdown-list"></div>
         </div>
 
-        <!-- Editable User Comment in Verification Modal -->
-        <div class="form-group" style="margin-top:10px;">
-          <label class="form-label">Ваш комментарий / Заметка (необязательно)</label>
-          <textarea id="scanCommentInput" class="form-input" rows="2" placeholder="Например: съел 2/3, кофе без сахара..."></textarea>
-        </div>
+        <!-- Compact User Comment -->
+        <input type="text" id="scanCommentInput" class="form-input" style="padding:10px 12px;font-size:13px;" placeholder="💬 Заметка к приёму (необязательно)..." />
 
-        <div id="scanCommentBox" style="display:none;font-size:11px;color:var(--text-muted);background:var(--bg-primary);border-radius:12px;padding:10px;line-height:1.4;"></div>
+        <div id="scanCommentBox" style="display:none;font-size:11px;color:var(--text-muted);background:var(--bg-primary);border-radius:12px;padding:9px 11px;line-height:1.4;"></div>
 
         <button class="btn-primary" onclick="window.app.saveVerifiedMeal()">
           <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
@@ -676,11 +670,11 @@
         </div>
 
         <button class="btn-secondary" style="width:100%;font-size:12px;margin-top:6px;color:var(--color-protein);border-color:rgba(14, 165, 233, 0.3);" onclick="window.app.forceHardUpdate()">
-          🔄 Сбросить кэш и обновить (v33)
+          🔄 Сбросить кэш и обновить (v34)
         </button>
 
         <div style="text-align:center;font-size:11px;color:var(--text-dim);margin-top:6px;">
-          NutriTrack v33 · Инструкция по ключу OpenRouter
+          NutriTrack v34 · Облегченный интерфейс «Воздух»
         </div>
       </div>
     </div>
@@ -805,11 +799,11 @@
   </div>
 
   <!-- Scripts -->
-  <script src="./js/storage.js?v=33"></script>
-  <script src="./js/camera.js?v=33"></script>
-  <script src="./js/gemini.js?v=33"></script>
-  <script src="./js/voice.js?v=33"></script>
-  <script src="./js/app.js?v=33"></script>
+  <script src="./js/storage.js?v=34"></script>
+  <script src="./js/camera.js?v=34"></script>
+  <script src="./js/gemini.js?v=34"></script>
+  <script src="./js/voice.js?v=34"></script>
+  <script src="./js/app.js?v=34"></script>
 
 </body>
 </html>
