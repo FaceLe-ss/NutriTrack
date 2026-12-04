@@ -10,12 +10,12 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="NutriTrack">
-  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=32">
-  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=32">
-  <link rel="icon" type="image/png" sizes="512x512" href="./icons/icon-512.png?v=32">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=33">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=33">
+  <link rel="icon" type="image/png" sizes="512x512" href="./icons/icon-512.png?v=33">
   
-  <link rel="manifest" href="./manifest.json?v=32">
-  <link rel="stylesheet" href="./styles.css?v=32">
+  <link rel="manifest" href="./manifest.json?v=33">
+  <link rel="stylesheet" href="./styles.css?v=33">
 </head>
 <body>
 
@@ -676,11 +676,11 @@
         </div>
 
         <button class="btn-secondary" style="width:100%;font-size:12px;margin-top:6px;color:var(--color-protein);border-color:rgba(14, 165, 233, 0.3);" onclick="window.app.forceHardUpdate()">
-          🔄 Сбросить кэш и обновить (v32)
+          🔄 Сбросить кэш и обновить (v33)
         </button>
 
         <div style="text-align:center;font-size:11px;color:var(--text-dim);margin-top:6px;">
-          NutriTrack v32 · Личный ключ OpenRouter
+          NutriTrack v33 · Инструкция по ключу OpenRouter
         </div>
       </div>
     </div>
@@ -751,6 +751,45 @@
       </div>
     </div>
 
+    <!-- MODAL 9: API Key / OpenRouter Recovery Guide -->
+    <div class="modal-overlay" id="apiErrorModalOverlay" style="z-index:250;">
+      <div class="bottom-sheet" style="max-height:90vh;">
+        <div class="sheet-drag-handle"></div>
+        <div class="sheet-header">
+          <h2 class="sheet-title" id="apiErrorModalTitle">🔑 Нужен рабочий ключ ИИ</h2>
+          <button class="icon-btn" style="width:32px;height:32px;" onclick="window.app.closeApiErrorModal()">✕</button>
+        </div>
+
+        <div class="api-guide-alert">
+          <div id="apiErrorSubtitle" class="api-guide-subtitle">Сервис OpenRouter отклонил текущий ключ</div>
+          <div id="apiErrorRawCode" class="api-guide-code">OpenRouter (401): User not found.</div>
+        </div>
+
+        <div id="apiErrorStepsContainer" class="api-guide-steps">
+          <!-- Dynamically populated by app.js -->
+        </div>
+
+        <a
+          id="apiErrorExternalLink"
+          href="https://openrouter.ai/settings/keys"
+          target="_blank"
+          rel="noopener"
+          class="btn-secondary"
+          style="text-decoration:none;text-align:center;color:var(--color-protein);border-color:rgba(14,165,233,0.35);font-size:13px;"
+        >
+          🌐 Открыть openrouter.ai/settings/keys ↗
+        </a>
+
+        <button type="button" class="btn-primary" onclick="window.app.goToApiKeySettings()">
+          ⚙️ Перейти к вводу ключа в настройках
+        </button>
+
+        <button type="button" class="btn-secondary" onclick="window.app.closeApiErrorModal()">
+          Понятно, закрыть
+        </button>
+      </div>
+    </div>
+
     <!-- Toast Notification Banner Card -->
     <div id="appToast" class="toast-card">
       <div class="toast-icon-wrapper" id="toastIconWrapper">
@@ -766,11 +805,11 @@
   </div>
 
   <!-- Scripts -->
-  <script src="./js/storage.js?v=32"></script>
-  <script src="./js/camera.js?v=32"></script>
-  <script src="./js/gemini.js?v=32"></script>
-  <script src="./js/voice.js?v=32"></script>
-  <script src="./js/app.js?v=32"></script>
+  <script src="./js/storage.js?v=33"></script>
+  <script src="./js/camera.js?v=33"></script>
+  <script src="./js/gemini.js?v=33"></script>
+  <script src="./js/voice.js?v=33"></script>
+  <script src="./js/app.js?v=33"></script>
 
 </body>
 </html>

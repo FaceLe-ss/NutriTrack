@@ -770,28 +770,139 @@ class NutriApp {
     return !!(this.settings?.openrouter_api_key && this.settings.openrouter_api_key.trim());
   }
 
-  handleAnalysisError(err, prefix = 'Ошибка анализа: ') {
-    const msg = err?.message || 'Неизвестная ошибка';
-    const isAuth =
-      err?.isAuthError ||
-      err?.status === 401 ||
-      /user not found|\(401\)|недействителен|api-ключ/i.test(msg);
-
-    if (isAuth) {
-      this.openSettingsModal(
-        '🔑 Ключ OpenRouter отсутствует или отозван. Вставьте свой ключ с openrouter.ai/settings/keys, нажмите «Проверить» и сохраните.',
-        true
-      );
+  openApiErrorModal(reason = 'invalid_key', rawError = '') {
+    const overlay = document.getElementById('apiErrorModalOverlay');
+    if (!overlay) {
+      this.openSettingsModal('🔑 Укажите действующий API-ключ OpenRouter в настройках.', true);
       return;
     }
 
-    this.showToast(prefix + msg, true);
+    const titleEl = document.getElementById('apiErrorModalTitle');
+    const subtitleEl = document.getElementById('apiErrorSubtitle');
+    const rawCodeEl = document.getElementById('apiErrorRawCode');
+    const stepsEl = document.getElementById('apiErrorStepsContainer');
+    const linkEl = document.getElementById('apiErrorExternalLink');
+
+    const guides = {
+      invalid_key: {
+        title: '🔑 Ключ ИИ недействителен (401)',
+        subtitle: 'OpenRouter отклонил или отозвал используемый ключ API.',
+        linkHref: 'https://openrouter.ai/settings/keys',
+        linkText: '🌐 Открыть openrouter.ai/settings/keys ↗',
+        steps: [
+          'Откройте <strong>openrouter.ai/settings/keys</strong> по кнопке ниже (работает в РФ без VPN) и войдите в аккаунт.',
+          'Нажмите <strong>Create API Key</strong>, задайте любое название и скопируйте ключ вида <code>sk-or-v1-...</code>.',
+          'Нажмите <strong>«⚙️ Перейти к вводу ключа в настройках»</strong> ниже — вставьте новый ключ, нажмите <strong>«Проверить»</strong> и <strong>«Сохранить настройки»</strong>.'
+        ],
+        tip: '💡 Личный ключ, сохранённый только в настройках этого приложения на вашем iPhone, хранится локально и не блокируется. Повторная блокировка (401) происходит только у общих ключей из открытого кода GitHub или при ручном удалении ключа в кабинете.'
+      },
+      missing_key: {
+        title: '🔑 Укажите API-ключ OpenRouter',
+        subtitle: 'Для анализа фото, голоса и блюд нужен ваш личный ключ ИИ.',
+        linkHref: 'https://openrouter.ai/settings/keys',
+        linkText: '🌐 Получить ключ на openrouter.ai/settings/keys ↗',
+        steps: [
+          'Откройте <strong>openrouter.ai/settings/keys</strong> (без VPN) и создайте бесплатный ключ кнопкой <strong>Create API Key</strong>.',
+          'Скопируйте ключ <code>sk-or-v1-...</code> в буфер обмена.',
+          'Нажмите кнопку ниже <strong>«⚙️ Перейти к вводу ключа в настройках»</strong>, вставьте ключ, нажмите <strong>«Проверить»</strong> и сохраните.'
+        ],
+        tip: '💡 Если на новом ключе нет платного баланса, выберите в списке «Модель ИИ» бесплатную <strong>Particle 1 (Бесплатная)</strong>.'
+      },
+      insufficient_credits: {
+        title: '💳 Закончился баланс OpenRouter (402)',
+        subtitle: 'На вашем ключе закончились кредиты для выбранной платной модели.',
+        linkHref: 'https://openrouter.ai/settings/credits',
+        linkText: '🌐 Открыть баланс openrouter.ai/settings/credits ↗',
+        steps: [
+          'Вариант 1: откройте Настройки по кнопке ниже и переключите <strong>Модель ИИ</strong> на <strong>Particle 1 (Бесплатная)</strong>.',
+          'Вариант 2: пополните баланс на <strong>openrouter.ai/settings/credits</strong> или создайте новый ключ на другом аккаунте.'
+        ],
+        tip: '💡 Переключение на бесплатную модель в настройках занимает 5 секунд и сразу возвращает распознавание в работу.'
+      },
+      rate_limit: {
+        title: '⏳ Лимит запросов OpenRouter (429)',
+        subtitle: 'Выбранная модель сейчас перегружена или достигнут лимит в минуту.',
+        linkHref: 'https://openrouter.ai/settings/keys',
+        linkText: '🌐 Проверить лимиты на openrouter.ai ↗',
+        steps: [
+          'Подождите 20–30 секунд и попробуйте сфотографировать или отправить блюдо ещё раз.',
+          'Либо откройте Настройки и выберите другую модель ИИ (например, <strong>Gemini 2.5 Flash</strong> или <strong>Gemini 2.5 Flash Lite</strong>).'
+        ],
+        tip: '💡 При наличии личного ключа с небольшим балансом приоритет запросов на OpenRouter выше и ошибки 429 почти не возникают.'
+      }
+    };
+
+    const g = guides[reason] || guides.invalid_key;
+    if (titleEl) titleEl.textContent = g.title;
+    if (subtitleEl) subtitleEl.textContent = g.subtitle;
+    if (rawCodeEl) {
+      rawCodeEl.textContent = rawError ? `Детали: ${rawError}` : '';
+      rawCodeEl.style.display = rawError ? 'block' : 'none';
+    }
+    if (linkEl) {
+      linkEl.href = g.linkHref;
+      linkEl.textContent = g.linkText;
+    }
+    if (stepsEl) {
+      stepsEl.innerHTML =
+        g.steps.map((text, idx) => `
+          <div class="api-guide-step">
+            <div class="api-guide-step-num">${idx + 1}</div>
+            <div class="api-guide-step-text">${text}</div>
+          </div>
+        `).join('') +
+        (g.tip ? `<div class="api-guide-tip">${g.tip}</div>` : '');
+    }
+
+    overlay.classList.add('active');
+  }
+
+  closeApiErrorModal() {
+    document.getElementById('apiErrorModalOverlay')?.classList.remove('active');
+  }
+
+  goToApiKeySettings() {
+    this.closeApiErrorModal();
+    document.getElementById('voiceModalOverlay')?.classList.remove('active');
+    document.getElementById('manualModalOverlay')?.classList.remove('active');
+    this.openSettingsModal('🔑 Вставьте ваш ключ OpenRouter ниже, нажмите «Проверить» и сохраните.', true);
+  }
+
+  handleAnalysisError(err, prefix = 'Ошибка анализа: ') {
+    const fullMsg = err?.message || err?.rawMessage || 'Неизвестная ошибка';
+
+    if (
+      err?.isAuthError ||
+      err?.errorKind === 'invalid_key' ||
+      err?.status === 401 ||
+      /user not found|\(401\)|недействителен|отозван/i.test(fullMsg)
+    ) {
+      this.openApiErrorModal('invalid_key', fullMsg);
+      return;
+    }
+
+    if (/api-ключ.*не указан|укажите.*ключ/i.test(fullMsg)) {
+      this.openApiErrorModal('missing_key', fullMsg);
+      return;
+    }
+
+    if (err?.errorKind === 'insufficient_credits' || err?.status === 402 || /insufficient credits|кредит/i.test(fullMsg)) {
+      this.openApiErrorModal('insufficient_credits', fullMsg);
+      return;
+    }
+
+    if (err?.errorKind === 'rate_limit' || err?.status === 429 || /rate-?limit|\(429\)/i.test(fullMsg)) {
+      this.openApiErrorModal('rate_limit', fullMsg);
+      return;
+    }
+
+    this.showToast(prefix + fullMsg, true);
   }
 
   // 1. TRIGGER CAMERA
   triggerPhotoCapture() {
     if (!this.hasValidApiKey()) {
-      this.openSettingsModal('🔑 Укажите свой API-ключ OpenRouter в настройках (получить можно бесплатно на openrouter.ai/settings/keys).', true);
+      this.openApiErrorModal('missing_key', 'Ключ OpenRouter ещё не добавлен в настройках.');
       return;
     }
     const input = document.getElementById('cameraInput');
@@ -830,7 +941,7 @@ class NutriApp {
   // 2. VOICE CONTROLLER (Tap-to-start / Tap-to-stop with multi-trigger support & iOS audio fallback)
   triggerVoiceInput() {
     if (!this.hasValidApiKey()) {
-      this.openSettingsModal('🔑 Для голосового ввода укажите свой API-ключ OpenRouter в настройках.', true);
+      this.openApiErrorModal('missing_key', 'Ключ OpenRouter ещё не добавлен в настройках.');
       return;
     }
 
@@ -923,7 +1034,11 @@ class NutriApp {
       (errorMsg) => {
         if (micBtn) micBtn.classList.remove('recording', 'processing');
         if (statusLabel) statusLabel.textContent = errorMsg;
-        this.showToast(errorMsg, true);
+        if (/401|402|429|user not found|недействителен|отозван|api-ключ|insufficient credits/i.test(errorMsg || '')) {
+          this.handleAnalysisError({ message: errorMsg });
+        } else {
+          this.showToast(errorMsg, true);
+        }
       },
       currentText
     );
@@ -1021,7 +1136,7 @@ class NutriApp {
 
     if (!this.hasValidApiKey()) {
       this.closeManualModal();
-      this.openSettingsModal('🔑 Для анализа текста укажите свой API-ключ OpenRouter в настройках.', true);
+      this.openApiErrorModal('missing_key', 'Ключ OpenRouter ещё не добавлен в настройках.');
       return;
     }
 

@@ -1572,3 +1572,79 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* API Key / OpenRouter Troubleshooting Modal */
+.api-guide-alert {
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.28);
+  border-radius: 14px;
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.api-guide-subtitle {
+  font-size: 13px;
+  font-weight: 700;
+  color: #fca5a5;
+  line-height: 1.35;
+}
+
+[data-theme="light"] .api-guide-subtitle {
+  color: #dc2626;
+}
+
+.api-guide-code {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  word-break: break-word;
+}
+
+.api-guide-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.api-guide-step {
+  background-color: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.api-guide-step-num {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(14, 165, 233, 0.18);
+  color: var(--color-protein);
+  font-size: 12px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.api-guide-step-text {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--text-main);
+}
+
+.api-guide-tip {
+  background: rgba(249, 115, 22, 0.1);
+  border: 1px solid rgba(249, 115, 22, 0.25);
+  border-radius: 12px;
+  padding: 9px 11px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}

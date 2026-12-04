@@ -347,13 +347,27 @@ ${commentReq}
         msg = j.error?.message || errText;
       } catch (e) {}
       const isAuth = response.status === 401 || /user not found/i.test(msg);
-      const userMsg = isAuth
-        ? 'API-ключ OpenRouter недействителен или отозван (401: User not found). Вставьте свой ключ в настройках.'
-        : `Ошибка OpenRouter (${response.status}): ${msg}`;
+      const isCredits = response.status === 402 || /insufficient credits|more credits|afford/i.test(msg);
+      const isRateLimit = response.status === 429 || /rate-?limit/i.test(msg);
+
+      let userMsg = `Ошибка OpenRouter (${response.status}): ${msg}`;
+      let errorKind = '';
+      if (isAuth) {
+        userMsg = `OpenRouter (401): ${msg || 'User not found'}`;
+        errorKind = 'invalid_key';
+      } else if (isCredits) {
+        userMsg = `OpenRouter (402): ${msg || 'Недостаточно кредитов'}`;
+        errorKind = 'insufficient_credits';
+      } else if (isRateLimit) {
+        userMsg = `OpenRouter (429): ${msg || 'Превышен лимит запросов'}`;
+        errorKind = 'rate_limit';
+      }
+
       const err = new Error(userMsg);
       err.status = response.status;
       err.rawMessage = msg;
       err.isAuthError = isAuth;
+      err.errorKind = errorKind;
       throw err;
     }
 
