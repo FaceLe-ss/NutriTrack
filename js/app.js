@@ -770,10 +770,28 @@ class NutriApp {
     return !!(this.settings?.openrouter_api_key && this.settings.openrouter_api_key.trim());
   }
 
+  handleAnalysisError(err, prefix = 'Ошибка анализа: ') {
+    const msg = err?.message || 'Неизвестная ошибка';
+    const isAuth =
+      err?.isAuthError ||
+      err?.status === 401 ||
+      /user not found|\(401\)|недействителен|api-ключ/i.test(msg);
+
+    if (isAuth) {
+      this.openSettingsModal(
+        '🔑 Ключ OpenRouter отсутствует или отозван. Вставьте свой ключ с openrouter.ai/settings/keys, нажмите «Проверить» и сохраните.',
+        true
+      );
+      return;
+    }
+
+    this.showToast(prefix + msg, true);
+  }
+
   // 1. TRIGGER CAMERA
   triggerPhotoCapture() {
     if (!this.hasValidApiKey()) {
-      this.openSettingsModal('Для распознавания укажите API-ключ OpenRouter в настройках.');
+      this.openSettingsModal('🔑 Укажите свой API-ключ OpenRouter в настройках (получить можно бесплатно на openrouter.ai/settings/keys).', true);
       return;
     }
     const input = document.getElementById('cameraInput');
@@ -805,14 +823,14 @@ class NutriApp {
       });
     } catch (err) {
       this.closeLoadingModal();
-      this.showToast('Ошибка: ' + err.message, true);
+      this.handleAnalysisError(err, 'Ошибка: ');
     }
   }
 
   // 2. VOICE CONTROLLER (Tap-to-start / Tap-to-stop with multi-trigger support & iOS audio fallback)
   triggerVoiceInput() {
     if (!this.hasValidApiKey()) {
-      this.openSettingsModal('Для голосового ввода укажите API-ключ OpenRouter в настройках.');
+      this.openSettingsModal('🔑 Для голосового ввода укажите свой API-ключ OpenRouter в настройках.', true);
       return;
     }
 
@@ -978,7 +996,7 @@ class NutriApp {
       });
     } catch (err) {
       this.closeLoadingModal();
-      this.showToast('Ошибка анализа: ' + err.message, true);
+      this.handleAnalysisError(err);
     }
   }
 
@@ -1003,7 +1021,7 @@ class NutriApp {
 
     if (!this.hasValidApiKey()) {
       this.closeManualModal();
-      this.openSettingsModal('Для анализа текста укажите API-ключ (Gemini или OpenRouter) в настройках.');
+      this.openSettingsModal('🔑 Для анализа текста укажите свой API-ключ OpenRouter в настройках.', true);
       return;
     }
 
@@ -1019,7 +1037,7 @@ class NutriApp {
       });
     } catch (err) {
       this.closeLoadingModal();
-      this.showToast('Ошибка анализа: ' + err.message, true);
+      this.handleAnalysisError(err);
     }
   }
 
@@ -1736,9 +1754,10 @@ class NutriApp {
 
   // --- SETTINGS / PROFILE MODAL ---
 
-  async openSettingsModal(noticeMsg) {
+  async openSettingsModal(noticeMsg, openAdvanced = false) {
     const overlay = document.getElementById('settingsModalOverlay');
     const settings = await window.NutriStorage.getSettings();
+    this.settings = settings;
 
     // Profile fields
     document.getElementById('settingUserName').value = settings.user_name || '';
@@ -1802,9 +1821,23 @@ class NutriApp {
       noticeBox.style.display = 'none';
     }
 
+    const advDetails = document.getElementById('settingsAdvancedDetails');
+    if (advDetails) {
+      advDetails.open = !!openAdvanced;
+    }
+
     this.toggleInsulinSettingsFields();
     this.updateSettingsCalorieCheck();
     overlay.classList.add('active');
+
+    if (openAdvanced && keyInput) {
+      setTimeout(() => {
+        try {
+          keyInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          keyInput.focus();
+        } catch (e) {}
+      }, 220);
+    }
   }
 
   toggleInsulinSettingsFields() {

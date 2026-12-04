@@ -19,13 +19,7 @@ class NutriStorage {
       user_gender: 'male', // 'male' | 'female'
       theme: 'dark', // 'dark' | 'light'
       api_provider: 'openrouter',
-      openrouter_api_key: (function() {
-        try {
-          return atob('c2stb3ItdjEtZDQzZGE3OTQyZTc1ZjZhY2YzYjhhNWRmNzYwOTU2YTE4ZDZjNDJhYTVlODc1YTdkNTZkYjdiZjI5OTI5OGVlYg==');
-        } catch(e) {
-          return '';
-        }
-      })(),
+      openrouter_api_key: '',
       openrouter_model: 'google/gemini-2.5-flash-lite',
       target_calories: 2100,
       target_protein: 140,
@@ -96,8 +90,13 @@ class NutriStorage {
         delete res.gemini_model;
         res.api_provider = 'openrouter';
 
-        if (!res.openrouter_api_key && this.defaultSettings.openrouter_api_key) {
-          res.openrouter_api_key = this.defaultSettings.openrouter_api_key;
+        // Clear legacy revoked shared key if cached in IndexedDB; keep any user-entered key intact
+        if (
+          typeof res.openrouter_api_key === 'string' &&
+          res.openrouter_api_key.startsWith('sk-or-v1-d43da7') &&
+          res.openrouter_api_key.endsWith('298eeb')
+        ) {
+          res.openrouter_api_key = '';
         }
         if (!res.openrouter_model || res.openrouter_model.includes('2.0-flash-exp') || res.openrouter_model.includes('1.5')) {
           res.openrouter_model = 'google/gemini-2.5-flash-lite';

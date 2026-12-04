@@ -346,9 +346,14 @@ ${commentReq}
         const j = JSON.parse(errText);
         msg = j.error?.message || errText;
       } catch (e) {}
-      const err = new Error(`Ошибка OpenRouter (${response.status}): ${msg}`);
+      const isAuth = response.status === 401 || /user not found/i.test(msg);
+      const userMsg = isAuth
+        ? 'API-ключ OpenRouter недействителен или отозван (401: User not found). Вставьте свой ключ в настройках.'
+        : `Ошибка OpenRouter (${response.status}): ${msg}`;
+      const err = new Error(userMsg);
       err.status = response.status;
       err.rawMessage = msg;
+      err.isAuthError = isAuth;
       throw err;
     }
 
@@ -789,12 +794,20 @@ ${commentReq}
           msg = j.error?.message || errText;
         } catch (e) {}
 
+        if (response.status === 401 || /user not found/i.test(msg)) {
+          const authErr = new Error('Ключ недействителен или отозван (401: User not found). Создайте новый ключ на openrouter.ai/settings/keys.');
+          authErr.isAuthError = true;
+          throw authErr;
+        }
         if (response.status === 404 || response.status === 429) {
           lastErr = new Error(`Модель ${model}: ${msg}`);
           continue;
         }
-        throw new Error('Ошибка проверки OpenRouter: ' + msg);
+        const checkErr = new Error('Ошибка проверки OpenRouter: ' + msg);
+        checkErr.isFatal = true;
+        throw checkErr;
       } catch (e) {
+        if (e.isAuthError || e.isFatal) throw e;
         lastErr = e;
       }
     }

@@ -10,12 +10,12 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="NutriTrack">
-  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=31">
-  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=31">
-  <link rel="icon" type="image/png" sizes="512x512" href="./icons/icon-512.png?v=31">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=32">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=32">
+  <link rel="icon" type="image/png" sizes="512x512" href="./icons/icon-512.png?v=32">
   
-  <link rel="manifest" href="./manifest.json?v=31">
-  <link rel="stylesheet" href="./styles.css?v=31">
+  <link rel="manifest" href="./manifest.json?v=32">
+  <link rel="stylesheet" href="./styles.css?v=32">
 </head>
 <body>
 
@@ -516,7 +516,7 @@
         </div>
 
         <!-- Section 3: Advanced Options (Collapsible to keep settings clean) -->
-        <details style="background:var(--bg-primary);border:1px solid var(--border-color);border-radius:16px;padding:12px 14px;">
+        <details id="settingsAdvancedDetails" style="background:var(--bg-primary);border:1px solid var(--border-color);border-radius:16px;padding:12px 14px;">
           <summary style="cursor:pointer;font-size:12px;font-weight:700;color:var(--text-muted);outline:none;user-select:none;">
             ⚙️ Дополнительные параметры (расчет нормы, API)
           </summary>
@@ -560,12 +560,15 @@
             </div>
 
             <div class="form-group">
-              <label class="form-label">Свой OpenRouter API Key (необязательно)</label>
+              <label class="form-label">API-ключ OpenRouter</label>
               <div style="display:flex;gap:8px;">
                 <input type="password" id="settingOpenRouterKey" class="form-input" placeholder="sk-or-v1-..." />
                 <button class="btn-secondary" id="testOpenRouterKeyBtn" style="width:auto;white-space:nowrap;padding:8px 12px;font-size:11px;" onclick="window.app.testOpenRouterKey()">
                   Проверить
                 </button>
+              </div>
+              <div style="font-size:10.5px;color:var(--text-muted);line-height:1.35;">
+                Создать свой ключ (без VPN): <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener" style="color:var(--color-protein);text-decoration:underline;">openrouter.ai/settings/keys</a>
               </div>
             </div>
 
@@ -673,11 +676,11 @@
         </div>
 
         <button class="btn-secondary" style="width:100%;font-size:12px;margin-top:6px;color:var(--color-protein);border-color:rgba(14, 165, 233, 0.3);" onclick="window.app.forceHardUpdate()">
-          🔄 Сбросить кэш и обновить (v31)
+          🔄 Сбросить кэш и обновить (v32)
         </button>
 
         <div style="text-align:center;font-size:11px;color:var(--text-dim);margin-top:6px;">
-          NutriTrack v31 · Точный вес, курсор и удаление ингредиентов
+          NutriTrack v32 · Личный ключ OpenRouter
         </div>
       </div>
     </div>
@@ -763,11 +766,11 @@
   </div>
 
   <!-- Scripts -->
-  <script src="./js/storage.js?v=31"></script>
-  <script src="./js/camera.js?v=31"></script>
-  <script src="./js/gemini.js?v=31"></script>
-  <script src="./js/voice.js?v=31"></script>
-  <script src="./js/app.js?v=31"></script>
+  <script src="./js/storage.js?v=32"></script>
+  <script src="./js/camera.js?v=32"></script>
+  <script src="./js/gemini.js?v=32"></script>
+  <script src="./js/voice.js?v=32"></script>
+  <script src="./js/app.js?v=32"></script>
 
 </body>
 </html>
