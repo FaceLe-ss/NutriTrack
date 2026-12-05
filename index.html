@@ -10,12 +10,12 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="NutriTrack">
-  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=34">
-  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=34">
-  <link rel="icon" type="image/png" sizes="512x512" href="./icons/icon-512.png?v=34">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=35">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=35">
+  <link rel="icon" type="image/png" sizes="512x512" href="./icons/icon-512.png?v=35">
   
-  <link rel="manifest" href="./manifest.json?v=34">
-  <link rel="stylesheet" href="./styles.css?v=34">
+  <link rel="manifest" href="./manifest.json?v=35">
+  <link rel="stylesheet" href="./styles.css?v=35">
 </head>
 <body>
 
@@ -297,16 +297,18 @@
 
     <!-- MODAL 2: Meal Detail & Edit -->
     <div class="modal-overlay" id="mealDetailModalOverlay">
-      <div class="bottom-sheet">
+      <div class="bottom-sheet verify-sheet-airy">
         <div class="sheet-drag-handle"></div>
         <div class="sheet-header">
-          <h2 class="sheet-title" id="detailMealName">Детали блюда</h2>
+          <h2 class="sheet-title" id="detailMealName" style="font-size:16px;">Детали блюда</h2>
           <button class="icon-btn" style="width:32px;height:32px;" onclick="window.app.closeMealDetailModal()">✕</button>
         </div>
 
-        <img id="detailMealPhoto" src="" alt="Фото блюда" style="display:none;width:100%;height:180px;object-fit:cover;border-radius:16px;border:1px solid var(--border-color);" />
+        <img id="detailMealPhoto" src="" alt="Фото блюда" style="display:none;width:100%;height:150px;object-fit:cover;border-radius:16px;border:1px solid var(--border-color);" />
 
-        <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border-color);">
+        <input type="text" id="detailMealNameInput" class="scan-title-input" placeholder="Название блюда" aria-label="Название блюда" />
+
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:4px 0 8px 0;border-bottom:1px solid var(--border-color);">
           <div id="detailMealMeta" style="font-size:13px;color:var(--text-muted);">Завтрак · 09:15 · 320г</div>
           <div id="detailMealCalories" style="font-size:18px;font-weight:800;color:var(--color-calories);">420 ккал</div>
         </div>
@@ -330,34 +332,39 @@
           </div>
         </div>
 
-        <!-- Detailed Ingredients Breakdown in Meal Detail / History -->
-        <div id="detailMealBreakdownSection" class="breakdown-section" style="display:none;margin-top:4px;">
+        <!-- Detailed & Editable Ingredients Breakdown in Meal Detail / History -->
+        <div id="detailMealBreakdownSection" class="breakdown-section" style="margin-top:2px;">
           <div class="breakdown-section-header">
             <span class="breakdown-section-title">🧾 Состав блюда (<span id="detailMealBreakdownCount">0</span>)</span>
+            <button type="button" class="breakdown-add-btn" onclick="window.app.addDetailIngredientRow()">
+              + Добавить
+            </button>
           </div>
           <div id="detailMealBreakdownList" class="breakdown-list"></div>
+          <button type="button" id="detailAiRecalcBtn" class="btn-secondary detail-ai-recalc-btn" style="display:none;" onclick="window.app.recalculateDetailMealWithAI()">
+            ⚡ Пересчитать калории, КБЖУ и ХЕ через ИИ
+          </button>
         </div>
 
-        <!-- Insulin dose indicator if saved -->
-        <div id="detailMealInsulinRow" style="display:none;background:rgba(14, 165, 233, 0.12);border:1px solid rgba(14, 165, 233, 0.3);border-radius:12px;padding:10px;margin-top:8px;align-items:center;justify-content:space-between;">
-          <div style="font-size:12px;font-weight:700;color:var(--color-protein);">💉 Расчетная доза инсулина</div>
-          <div id="detailMealInsulinVal" style="font-size:15px;font-weight:900;color:var(--color-protein);">0 ед.</div>
+        <!-- Insulin dose indicator if saved / enabled -->
+        <div id="detailMealInsulinRow" class="scan-insulin-strip" style="display:none;">
+          <div style="flex:1;min-width:0;">
+            <div class="scan-insulin-title">💉 Расчетная доза инсулина</div>
+          </div>
+          <div id="detailMealInsulinVal" style="font-size:14px;font-weight:900;color:var(--color-protein);">0 ед.</div>
         </div>
 
         <!-- AI clinical advice if available -->
-        <div id="detailMealAdviceBox" style="display:none;font-size:11px;color:var(--text-muted);background:var(--bg-primary);border-radius:12px;padding:10px;line-height:1.4;margin-top:6px;"></div>
+        <div id="detailMealAdviceBox" style="display:none;font-size:11px;color:var(--text-muted);background:var(--bg-primary);border-radius:12px;padding:10px;line-height:1.4;"></div>
 
         <!-- Editable User Comment in Detail Modal -->
-        <div class="form-group" style="margin-top:6px;">
-          <label class="form-label">Комментарий / Заметка</label>
-          <textarea id="detailMealCommentInput" class="form-input" rows="2" placeholder="Добавьте или измените комментарий..."></textarea>
-        </div>
+        <input type="text" id="detailMealCommentInput" class="form-input" style="padding:10px 12px;font-size:13px;" placeholder="💬 Комментарий / Заметка к приёму..." />
 
-        <button class="btn-primary" style="padding:11px;font-size:13px;" onclick="window.app.saveCurrentMealComment()">
-          💾 Сохранить комментарий
+        <button id="detailMealSaveBtn" class="btn-primary" style="padding:12px;font-size:14px;" onclick="window.app.saveCurrentMealChanges()">
+          💾 Сохранить изменения
         </button>
 
-        <button class="btn-secondary" style="color:#ef4444;border-color:rgba(239, 68, 68, 0.3);margin-top:4px;" onclick="window.app.deleteCurrentMeal()">
+        <button class="btn-secondary" style="color:#ef4444;border-color:rgba(239, 68, 68, 0.3);" onclick="window.app.deleteCurrentMeal()">
           Удалить из дневника
         </button>
       </div>
@@ -670,11 +677,11 @@
         </div>
 
         <button class="btn-secondary" style="width:100%;font-size:12px;margin-top:6px;color:var(--color-protein);border-color:rgba(14, 165, 233, 0.3);" onclick="window.app.forceHardUpdate()">
-          🔄 Сбросить кэш и обновить (v34)
+          🔄 Сбросить кэш и обновить (v35)
         </button>
 
         <div style="text-align:center;font-size:11px;color:var(--text-dim);margin-top:6px;">
-          NutriTrack v34 · Облегченный интерфейс «Воздух»
+          NutriTrack v35 · Редактирование состава в истории
         </div>
       </div>
     </div>
@@ -799,11 +806,11 @@
   </div>
 
   <!-- Scripts -->
-  <script src="./js/storage.js?v=34"></script>
-  <script src="./js/camera.js?v=34"></script>
-  <script src="./js/gemini.js?v=34"></script>
-  <script src="./js/voice.js?v=34"></script>
-  <script src="./js/app.js?v=34"></script>
+  <script src="./js/storage.js?v=35"></script>
+  <script src="./js/camera.js?v=35"></script>
+  <script src="./js/gemini.js?v=35"></script>
+  <script src="./js/voice.js?v=35"></script>
+  <script src="./js/app.js?v=35"></script>
 
 </body>
 </html>

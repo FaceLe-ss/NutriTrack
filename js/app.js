@@ -1755,88 +1755,347 @@ class NutriApp {
 
   // --- MEAL DETAIL / EDIT MODAL ---
 
+  normalizeDetailItems(meal, xeRatio = 10) {
+    const rawItems = Array.isArray(meal.breakdown) ? meal.breakdown : [];
+    const fallbackDish = {
+      item: meal.name || 'Блюдо',
+      weight_g: Math.max(0, Math.round(Number(meal.weight_g) || 0)),
+      calories: Math.max(0, Math.round(Number(meal.calories) || 0)),
+      protein_g: Math.max(0, Math.round((Number(meal.protein) || 0) * 10) / 10),
+      fat_g: Math.max(0, Math.round((Number(meal.fat) || 0) * 10) / 10),
+      carbs_g: Math.max(0, Math.round((Number(meal.carbs) || 0) * 10) / 10),
+      bread_units: Number(meal.bread_units) || 0
+    };
+
+    const source = rawItems.length > 0 ? rawItems : [fallbackDish];
+    const hasProt = source.some((e) => e && e.protein_g !== undefined && e.protein_g !== null);
+    const hasFat = source.some((e) => e && e.fat_g !== undefined && e.fat_g !== null);
+    const shareBasis = source.reduce((sum, e) => {
+      const c = Math.max(0, Number(e?.calories) || 0);
+      const w = Math.max(0, Number(e?.weight_g) || 0);
+      return sum + (c || w);
+    }, 0);
+
+    return source.map((entry) => {
+      const w = Math.max(0, Math.round(Number(entry.weight_g) || 0));
+      const baseW = w > 0 ? w : 100;
+      const cal = Math.max(0, Math.round(Number(entry.calories) || 0));
+      const carbs = Math.max(0, Math.round((Number(entry.carbs_g) || 0) * 10) / 10);
+      const itemBasis = cal || w;
+      const ratio = shareBasis > 0 ? itemBasis / shareBasis : (1 / source.length);
+
+      const prot = hasProt
+        ? Math.max(0, Math.round((Number(entry.protein_g) || 0) * 10) / 10)
+        : Math.max(0, Math.round(fallbackDish.protein_g * ratio * 10) / 10);
+      const fat = hasFat
+        ? Math.max(0, Math.round((Number(entry.fat_g) || 0) * 10) / 10)
+        : Math.max(0, Math.round(fallbackDish.fat_g * ratio * 10) / 10);
+
+      return {
+        item: (entry.item || entry.name || 'Продукт').toString().trim() || 'Продукт',
+        weight_g: w,
+        calories: cal,
+        protein_g: prot,
+        fat_g: fat,
+        carbs_g: carbs,
+        bread_units: Number((carbs / xeRatio).toFixed(1)),
+        caloriesPerGram: cal / baseW,
+        proteinPerGram: prot / baseW,
+        fatPerGram: fat / baseW,
+        carbsPerGram: carbs / baseW,
+        isNew: false,
+        needsAiRecalc: false
+      };
+    });
+  }
+
+  focusDetailWeight(idx, event) {
+    const input = document.getElementById(`detailBreakdownWeight_${idx}`);
+    if (!input) return;
+    if (event && event.target !== input) {
+      input.focus();
+    }
+    this.moveCursorToEnd(input);
+  }
+
+  formatDetailItemMetaHtml(entry, xeRatio) {
+    if (entry.isNew || entry.needsAiRecalc) {
+      return '<span style="color:var(--color-protein);font-weight:600;">✨ Нажмите «Пересчитать через ИИ» или «Сохранить»</span>';
+    }
+    return this.formatBreakdownMetaHtml(entry, xeRatio);
+  }
+
+  renderDetailBreakdown() {
+    const section = document.getElementById('detailMealBreakdownSection');
+    const list = document.getElementById('detailMealBreakdownList');
+    const countEl = document.getElementById('detailMealBreakdownCount');
+    if (!section || !list) return;
+
+    const items = this.detailEditItems || [];
+    const xeRatio = Number(this.settings?.xe_ratio) || 10;
+    const canDelete = items.length > 1;
+
+    section.style.display = 'flex';
+    if (countEl) countEl.textContent = String(items.length);
+
+    list.innerHTML = items.map((b, idx) => `
+      <div class="breakdown-row ${b.isNew || b.needsAiRecalc ? 'is-new-ingredient' : ''}">
+        <div class="breakdown-row-top">
+          <input
+            type="text"
+            class="breakdown-name-input"
+            id="detailBreakdownName_${idx}"
+            value="${this.escapeHtml(b.item)}"
+            placeholder="Ингредиент (напр. сметана 15%)"
+            oninput="window.app.onDetailItemNameChange(${idx}, this)"
+            aria-label="Название ингредиента"
+          />
+          <div class="breakdown-row-controls">
+            <div class="breakdown-weight-box" onclick="window.app.focusDetailWeight(${idx}, event)">
+              <input
+                type="text"
+                inputmode="numeric"
+                pattern="[0-9]*"
+                class="breakdown-weight-input"
+                id="detailBreakdownWeight_${idx}"
+                value="${b.weight_g === '' ? '' : b.weight_g}"
+                placeholder="г"
+                onfocus="window.app.moveCursorToEnd(this)"
+                oninput="window.app.onDetailWeightChange(${idx}, this)"
+                onblur="window.app.onDetailWeightBlur(${idx}, this)"
+                aria-label="Вес ${this.escapeHtml(b.item || 'ингредиента')}"
+              />
+              <span class="breakdown-weight-unit">г</span>
+            </div>
+            ${canDelete ? `<button type="button" class="breakdown-remove-btn" onclick="window.app.removeDetailIngredientRow(${idx})" title="Убрать ингредиент">✕</button>` : ''}
+          </div>
+        </div>
+        <div class="breakdown-item-meta" id="detailBreakdownMeta_${idx}">
+          ${this.formatDetailItemMetaHtml(b, xeRatio)}
+        </div>
+      </div>
+    `).join('');
+
+    this.updateDetailActionButtons();
+  }
+
+  addDetailIngredientRow() {
+    if (!Array.isArray(this.detailEditItems)) this.detailEditItems = [];
+    this.detailEditItems.push({
+      item: '',
+      weight_g: '',
+      calories: 0,
+      protein_g: 0,
+      fat_g: 0,
+      carbs_g: 0,
+      bread_units: 0,
+      caloriesPerGram: 0,
+      proteinPerGram: 0,
+      fatPerGram: 0,
+      carbsPerGram: 0,
+      isNew: true,
+      needsAiRecalc: true
+    });
+    this.detailHasChanges = true;
+    this.renderDetailBreakdown();
+
+    const newIdx = this.detailEditItems.length - 1;
+    const nameInput = document.getElementById(`detailBreakdownName_${newIdx}`);
+    if (nameInput) {
+      setTimeout(() => {
+        try {
+          nameInput.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          nameInput.focus();
+        } catch (e) {}
+      }, 40);
+    }
+  }
+
+  onDetailItemNameChange(idx, inputEl) {
+    const entry = this.detailEditItems?.[idx];
+    if (!entry) return;
+
+    const val = inputEl ? String(inputEl.value || '') : '';
+    if (val !== entry.item) {
+      entry.item = val;
+      entry.needsAiRecalc = true;
+      this.detailHasChanges = true;
+      const metaEl = document.getElementById(`detailBreakdownMeta_${idx}`);
+      if (metaEl) {
+        metaEl.innerHTML = this.formatDetailItemMetaHtml(entry, Number(this.settings?.xe_ratio) || 10);
+      }
+      const rowEl = metaEl?.closest('.breakdown-row');
+      if (rowEl) rowEl.classList.add('is-new-ingredient');
+      this.updateDetailActionButtons();
+    }
+  }
+
+  onDetailWeightChange(idx, inputEl) {
+    const entry = this.detailEditItems?.[idx];
+    if (!entry) return;
+
+    const raw = inputEl ? String(inputEl.value || '') : '';
+    const cleaned = raw.replace(/[^\d.,]/g, '').replace(',', '.');
+    if (inputEl && cleaned !== raw) {
+      inputEl.value = cleaned;
+    }
+
+    const parsed = cleaned === '' ? 0 : parseFloat(cleaned);
+    const newWeight = isNaN(parsed) || parsed < 0 ? 0 : Math.round(parsed);
+    const xeRatio = Number(this.settings?.xe_ratio) || 10;
+    this.detailHasChanges = true;
+
+    if (entry.isNew || entry.needsAiRecalc) {
+      entry.weight_g = cleaned === '' ? '' : newWeight;
+      this.updateDetailActionButtons();
+      return;
+    }
+
+    entry.weight_g = newWeight;
+    entry.calories = Math.round(newWeight * entry.caloriesPerGram);
+    entry.protein_g = Math.round(newWeight * entry.proteinPerGram * 10) / 10;
+    entry.fat_g = Math.round(newWeight * entry.fatPerGram * 10) / 10;
+    entry.carbs_g = Math.round(newWeight * entry.carbsPerGram * 10) / 10;
+    entry.bread_units = Number((entry.carbs_g / xeRatio).toFixed(1));
+
+    const metaEl = document.getElementById(`detailBreakdownMeta_${idx}`);
+    if (metaEl) {
+      metaEl.innerHTML = this.formatDetailItemMetaHtml(entry, xeRatio);
+    }
+
+    this.syncDetailSummaryDisplays();
+  }
+
+  onDetailWeightBlur(idx, inputEl) {
+    const entry = this.detailEditItems?.[idx];
+    if (!entry || !inputEl) return;
+    if (!entry.isNew && !entry.needsAiRecalc) {
+      inputEl.value = String(entry.weight_g || 0);
+    }
+  }
+
+  removeDetailIngredientRow(idx) {
+    if (!this.detailEditItems || this.detailEditItems.length <= 1) return;
+    this.detailEditItems.splice(idx, 1);
+    this.detailHasChanges = true;
+    this.renderDetailBreakdown();
+    this.syncDetailSummaryDisplays();
+  }
+
+  hasPendingDetailAiRecalc() {
+    return (this.detailEditItems || []).some(
+      (b) => (b.isNew || b.needsAiRecalc) && (String(b.item || '').trim().length > 0 || Number(b.weight_g) > 0)
+    );
+  }
+
+  updateDetailActionButtons() {
+    const recalcBtn = document.getElementById('detailAiRecalcBtn');
+    const saveBtn = document.getElementById('detailMealSaveBtn');
+    const pendingAi = this.hasPendingDetailAiRecalc();
+
+    if (recalcBtn) {
+      recalcBtn.style.display = pendingAi ? 'block' : 'none';
+    }
+    if (saveBtn) {
+      saveBtn.textContent = pendingAi ? '⚡ Пересчитать ИИ и сохранить' : '💾 Сохранить изменения';
+    }
+  }
+
+  getDetailCalculatedTotals() {
+    const meal = this.currentMealToEdit;
+    const xeRatio = Number(this.settings?.xe_ratio) || 10;
+    const known = (this.detailEditItems || []).filter((b) => !b.isNew && !b.needsAiRecalc);
+
+    if (known.length === 0 && meal) {
+      return {
+        weight_g: Math.max(0, Math.round(Number(meal.weight_g) || 0)),
+        calories: Math.max(0, Math.round(Number(meal.calories) || 0)),
+        protein: Math.max(0, Math.round((Number(meal.protein) || 0) * 10) / 10),
+        fat: Math.max(0, Math.round((Number(meal.fat) || 0) * 10) / 10),
+        carbs: Math.max(0, Math.round((Number(meal.carbs) || 0) * 10) / 10),
+        bread_units: Number(meal.bread_units) || 0
+      };
+    }
+
+    const weight_g = Math.round(known.reduce((s, b) => s + (Number(b.weight_g) || 0), 0));
+    const calories = Math.round(known.reduce((s, b) => s + (Number(b.calories) || 0), 0));
+    const protein = Math.round(known.reduce((s, b) => s + (Number(b.protein_g) || 0), 0) * 10) / 10;
+    const fat = Math.round(known.reduce((s, b) => s + (Number(b.fat_g) || 0), 0) * 10) / 10;
+    const carbs = Math.round(known.reduce((s, b) => s + (Number(b.carbs_g) || 0), 0) * 10) / 10;
+    const bread_units = Number((carbs / xeRatio).toFixed(1));
+
+    return { weight_g, calories, protein, fat, carbs, bread_units };
+  }
+
+  syncDetailSummaryDisplays() {
+    const meal = this.currentMealToEdit;
+    if (!meal) return;
+
+    const totals = this.getDetailCalculatedTotals();
+    document.getElementById('detailMealMeta').textContent = `${meal.type} · ${meal.time} · ${totals.weight_g}г`;
+    document.getElementById('detailMealCalories').textContent = `${totals.calories} ккал`;
+    document.getElementById('detailMealXE').textContent = `${totals.bread_units} ХЕ`;
+    document.getElementById('detailMealProtein').textContent = `${totals.protein}г`;
+    document.getElementById('detailMealFat').textContent = `${totals.fat}г`;
+    document.getElementById('detailMealCarbs').textContent = `${totals.carbs}г`;
+
+    const insulinRow = document.getElementById('detailMealInsulinRow');
+    const insulinVal = document.getElementById('detailMealInsulinVal');
+    const insulinEnabled = this.settings?.insulin_enabled === true;
+    if (insulinEnabled) {
+      const calc = this.getInsulinCalculation(totals.bread_units, meal.type);
+      if (insulinVal) insulinVal.textContent = `${calc.dose} ед. (УК: ${calc.icr})`;
+      if (insulinRow) insulinRow.style.display = 'flex';
+    } else if (insulinRow) {
+      insulinRow.style.display = 'none';
+    }
+  }
+
+  updateDetailAdviceBox(rawAdvice) {
+    const adviceBox = document.getElementById('detailMealAdviceBox');
+    if (!adviceBox) return;
+    const insulinEnabled = this.settings?.insulin_enabled === true;
+    let adviceText = rawAdvice || '';
+    if (!insulinEnabled && adviceText) {
+      adviceText = (adviceText.match(/[^.!?]+[.!?]*/g) || [])
+        .filter((s) => !/(инсулин|болюс|углеводн\w*\s+коэффициент)/i.test(s))
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .join(' ');
+    }
+    if (adviceText) {
+      adviceBox.textContent = `💡 Подсказка ИИ: ${adviceText}`;
+      adviceBox.style.display = 'block';
+    } else {
+      adviceBox.style.display = 'none';
+    }
+  }
+
   async openMealDetailModal(mealId) {
     const meal = this.todayMeals.find((m) => m.id === mealId) || (await window.NutriStorage.getAllMeals()).find((m) => m.id === mealId);
     if (!meal) return;
 
     this.currentMealToEdit = meal;
+    this.detailHasChanges = false;
+    this.detailRecalculatedAdvice = null;
     const overlay = document.getElementById('mealDetailModalOverlay');
+    const xeRatio = Number(this.settings?.xe_ratio) || 10;
 
-    document.getElementById('detailMealName').textContent = meal.name;
-    document.getElementById('detailMealMeta').textContent = `${meal.type} · ${meal.time} · ${meal.weight_g}г`;
-    document.getElementById('detailMealCalories').textContent = `${meal.calories} ккал`;
-    document.getElementById('detailMealXE').textContent = `${meal.bread_units} ХЕ`;
+    const titleElem = document.getElementById('detailMealName');
+    if (titleElem) titleElem.textContent = 'Детали блюда';
+    const nameInput = document.getElementById('detailMealNameInput');
+    if (nameInput) nameInput.value = meal.name || '';
 
-    document.getElementById('detailMealProtein').textContent = `${meal.protein}г`;
-    document.getElementById('detailMealFat').textContent = `${meal.fat}г`;
-    document.getElementById('detailMealCarbs').textContent = `${meal.carbs}г`;
+    this.detailEditItems = this.normalizeDetailItems(meal, xeRatio);
+    this.renderDetailBreakdown();
+    this.syncDetailSummaryDisplays();
 
-    // Render detailed per-ingredient breakdown in Meal Detail / History
-    const breakdownSection = document.getElementById('detailMealBreakdownSection');
-    const breakdownList = document.getElementById('detailMealBreakdownList');
-    const breakdownCount = document.getElementById('detailMealBreakdownCount');
-    if (breakdownSection && breakdownList) {
-      const items = Array.isArray(meal.breakdown) ? meal.breakdown : [];
-      const normDish = (meal.name || '').trim().toLowerCase();
-      const hasDistinctSingleItem =
-        items.length === 1 &&
-        (items[0].item || items[0].name || '').trim().toLowerCase() !== normDish;
-      if (items.length > 1 || hasDistinctSingleItem) {
-        const xeRatio = Number(this.settings?.xe_ratio) || 10;
-        breakdownSection.style.display = 'flex';
-        if (breakdownCount) breakdownCount.textContent = String(items.length);
-        breakdownList.innerHTML = items.map((b) => `
-          <div class="breakdown-row">
-            <div class="breakdown-row-top">
-              <div class="breakdown-item-name">${this.escapeHtml(b.item || b.name || 'Продукт')}</div>
-              <span class="breakdown-weight-pill">${Math.round(Number(b.weight_g) || 0)} г</span>
-            </div>
-            <div class="breakdown-item-meta">
-              ${this.formatBreakdownMetaHtml(b, xeRatio)}
-            </div>
-          </div>
-        `).join('');
-      } else {
-        breakdownSection.style.display = 'none';
-        breakdownList.innerHTML = '';
-      }
-    }
-
-    // Populate editable comment
     const commentInput = document.getElementById('detailMealCommentInput');
     if (commentInput) {
       commentInput.value = meal.comment || '';
     }
 
-    // Display recorded insulin bolus only if insulin tracking is enabled
-    const insulinRow = document.getElementById('detailMealInsulinRow');
-    const insulinVal = document.getElementById('detailMealInsulinVal');
-    const insulinEnabled = this.settings?.insulin_enabled === true;
-    if (insulinEnabled && meal.insulin_dose) {
-      if (insulinVal) insulinVal.textContent = `${meal.insulin_dose} ед. (УК: ${meal.insulin_icr || '—'})`;
-      if (insulinRow) insulinRow.style.display = 'flex';
-    } else {
-      if (insulinRow) insulinRow.style.display = 'none';
-    }
-
-    // Display AI clinical advice if recorded
-    const adviceBox = document.getElementById('detailMealAdviceBox');
-    if (adviceBox) {
-      let adviceText = meal.ai_advice || '';
-      if (!insulinEnabled && adviceText) {
-        adviceText = (adviceText.match(/[^.!?]+[.!?]*/g) || [])
-          .filter((s) => !/(инсулин|болюс|углеводн\w*\s+коэффициент)/i.test(s))
-          .map((s) => s.trim())
-          .filter(Boolean)
-          .join(' ');
-      }
-      if (adviceText) {
-        adviceBox.textContent = `💡 Подсказка ИИ: ${adviceText}`;
-        adviceBox.style.display = 'block';
-      } else {
-        adviceBox.style.display = 'none';
-      }
-    }
+    this.updateDetailAdviceBox(meal.ai_advice || '');
 
     const photoElem = document.getElementById('detailMealPhoto');
     if (meal.photo) {
@@ -1849,24 +2108,148 @@ class NutriApp {
     overlay.classList.add('active');
   }
 
-  async saveCurrentMealComment() {
+  async recalculateDetailMealWithAI(saveAfter = false) {
     if (!this.currentMealToEdit) return;
+
+    if (!this.hasValidApiKey()) {
+      this.openApiErrorModal('missing_key', 'Для пересчета добавленных ингредиентов укажите ключ OpenRouter.');
+      return;
+    }
+
+    const validItems = (this.detailEditItems || []).filter(
+      (b) => String(b.item || '').trim().length > 0 || Number(b.weight_g) > 0
+    );
+
+    const hasMissingName = validItems.some((b) => String(b.item || '').trim().length === 0);
+    if (validItems.length === 0 || hasMissingName) {
+      this.showToast('Укажите название добавленного ингредиента', true);
+      return;
+    }
+
+    const dishNameInput = document.getElementById('detailMealNameInput');
+    const currentName = (dishNameInput?.value || this.currentMealToEdit.name || 'Блюдо').trim();
+
+    this.showLoadingModal('ИИ пересчитывает состав...', 'Обновление калорий, БЖУ и ХЕ');
+
+    try {
+      const aiResult = await window.NutriGemini.recalculateMealWithIngredients(currentName, validItems);
+      this.closeLoadingModal();
+
+      const xeRatio = Number(this.settings?.xe_ratio) || 10;
+      if (dishNameInput && aiResult.dish_name) {
+        dishNameInput.value = aiResult.dish_name;
+      }
+
+      this.detailEditItems = this.normalizeDetailItems(
+        {
+          name: aiResult.dish_name || currentName,
+          weight_g: aiResult.weight_g,
+          calories: aiResult.calories,
+          protein: aiResult.protein_g,
+          fat: aiResult.fat_g,
+          carbs: aiResult.carbs_g,
+          bread_units: aiResult.bread_units,
+          breakdown: aiResult.breakdown
+        },
+        xeRatio
+      );
+      this.detailRecalculatedAdvice = aiResult.comment || '';
+      this.detailHasChanges = true;
+
+      this.renderDetailBreakdown();
+      this.syncDetailSummaryDisplays();
+      this.updateDetailAdviceBox(this.detailRecalculatedAdvice);
+
+      if (saveAfter) {
+        await this.persistCurrentMealChanges('✅ Блюдо пересчитано и сохранено!');
+      } else {
+        this.showToast('⚡ Состав и КБЖУ пересчитаны!');
+      }
+    } catch (err) {
+      this.closeLoadingModal();
+      this.handleAnalysisError(err);
+    }
+  }
+
+  async saveCurrentMealChanges() {
+    if (!this.currentMealToEdit) return;
+    if (this.hasPendingDetailAiRecalc()) {
+      await this.recalculateDetailMealWithAI(true);
+      return;
+    }
+    await this.persistCurrentMealChanges('💾 Изменения сохранены!');
+  }
+
+  async persistCurrentMealChanges(toastText = '💾 Изменения сохранены!') {
+    if (!this.currentMealToEdit) return;
+    const xeRatio = Number(this.settings?.xe_ratio) || 10;
+
+    // Drop blank unused "+ Добавить" rows cleanly
+    this.detailEditItems = (this.detailEditItems || []).filter(
+      (b) => !b.isNew || String(b.item || '').trim().length > 0
+    );
+    if (this.detailEditItems.length === 0) {
+      this.detailEditItems = this.normalizeDetailItems(this.currentMealToEdit, xeRatio);
+    }
+
+    const nameInput = document.getElementById('detailMealNameInput');
     const commentInput = document.getElementById('detailMealCommentInput');
+    const newName = nameInput ? (nameInput.value.trim() || this.currentMealToEdit.name) : this.currentMealToEdit.name;
     const newComment = commentInput ? commentInput.value.trim() : '';
 
-    await window.NutriStorage.updateMeal(this.currentMealToEdit.id, { comment: newComment });
-    this.currentMealToEdit.comment = newComment;
+    const totals = this.getDetailCalculatedTotals();
+    const cleanedBreakdown = this.detailEditItems.map((b) => ({
+      item: (b.item || 'Продукт').trim(),
+      weight_g: Math.max(0, Math.round(Number(b.weight_g) || 0)),
+      calories: Math.max(0, Math.round(Number(b.calories) || 0)),
+      protein_g: Math.round((Number(b.protein_g) || 0) * 10) / 10,
+      fat_g: Math.round((Number(b.fat_g) || 0) * 10) / 10,
+      carbs_g: Math.round((Number(b.carbs_g) || 0) * 10) / 10,
+      bread_units: Number(((Number(b.carbs_g) || 0) / xeRatio).toFixed(1))
+    }));
+
+    const insulinEnabled = this.settings?.insulin_enabled === true;
+    const insulinCalc = insulinEnabled ? this.getInsulinCalculation(totals.bread_units, this.currentMealToEdit.type) : null;
+
+    const updates = {
+      name: newName,
+      weight_g: totals.weight_g,
+      calories: totals.calories,
+      protein: totals.protein,
+      fat: totals.fat,
+      carbs: totals.carbs,
+      bread_units: totals.bread_units,
+      breakdown: cleanedBreakdown,
+      comment: newComment
+    };
+
+    if (this.detailRecalculatedAdvice !== null) {
+      updates.ai_advice = this.detailRecalculatedAdvice;
+    }
+    if (insulinCalc) {
+      updates.insulin_dose = Number(insulinCalc.dose);
+      updates.insulin_icr = insulinCalc.icr;
+    }
+
+    const updated = await window.NutriStorage.updateMeal(this.currentMealToEdit.id, updates);
+    this.currentMealToEdit = updated;
+    this.detailHasChanges = false;
+    this.renderDetailBreakdown();
+    this.syncDetailSummaryDisplays();
 
     await this.refreshData();
     if (document.getElementById('historyModalOverlay').classList.contains('active')) {
       await this.onHistorySearch();
     }
-    this.showToast('💾 Комментарий сохранен!');
+    this.showToast(toastText);
   }
 
   closeMealDetailModal() {
     document.getElementById('mealDetailModalOverlay').classList.remove('active');
     this.currentMealToEdit = null;
+    this.detailEditItems = [];
+    this.detailHasChanges = false;
+    this.detailRecalculatedAdvice = null;
   }
 
   async deleteCurrentMeal() {
@@ -1875,6 +2258,9 @@ class NutriApp {
       await window.NutriStorage.deleteMeal(this.currentMealToEdit.id);
       this.closeMealDetailModal();
       await this.refreshData();
+      if (document.getElementById('historyModalOverlay').classList.contains('active')) {
+        await this.onHistorySearch();
+      }
       this.showToast('Блюдо удалено.');
     }
   }

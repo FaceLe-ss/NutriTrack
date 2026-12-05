@@ -126,6 +126,67 @@ ${commentReq}
     }
   }
 
+  /**
+   * Recalculate meal totals & breakdown when user edits/adds ingredients in history/details.
+   */
+  async recalculateMealWithIngredients(dishName, ingredients) {
+    const settings = await window.NutriStorage.getSettings();
+    const provider = settings.api_provider || 'gemini';
+    const xeRatio = Number(settings.xe_ratio) || 10;
+    const insulinEnabled = settings.insulin_enabled === true;
+
+    const lines = (ingredients || []).map((ing, idx) => {
+      const name = (ing.item || '').trim() || `Ингредиент ${idx + 1}`;
+      const w = Number(ing.weight_g) || 0;
+      const isPending = ing.isNew || ing.needsAiRecalc;
+      if (!isPending && (Number(ing.calories) > 0 || w > 0)) {
+        return `${idx + 1}. [СОХРАНИТЬ] "${name}" — ${w}г (${Math.round(Number(ing.calories) || 0)} ккал, Б:${Number(ing.protein_g) || 0}г, Ж:${Number(ing.fat_g) || 0}г, У:${Number(ing.carbs_g) || 0}г)`;
+      }
+      if (w > 0) {
+        return `${idx + 1}. [РАССЧИТАТЬ] "${name}" — вес строго ${w}г`;
+      }
+      return `${idx + 1}. [РАССЧИТАТЬ] "${name}" — вес не задан, определи реалистичную порцию в граммах`;
+    });
+
+    const promptText = `Пользователь отредактировал состав блюда "${dishName || 'Блюдо'}" в дневнике.
+Актуальный список ингредиентов:
+${lines.join('\n')}
+
+ЗАДАЧА:
+- Элементы [СОХРАНИТЬ] оставь с их уже известными значениями веса и КБЖУ (если их не нужно менять).
+- Для каждого элемента [РАССЧИТАТЬ] определи (если не указан) реалистичный вес в готовом виде и рассчитай калории, белки (protein_g), жиры (fat_g), чистые углеводы (carbs_g) и ХЕ (1 ХЕ = ${xeRatio}г углеводов).
+- Если пользователь указал штуки в названии (напр. "2 печенья", "1 конфета", "1 ломтик хлеба"), используй эталонные штучные веса.
+- В поле "dish_name" верни краткое актуальное название блюда (можно сохранить "${dishName || 'Блюдо'}" или уточнить с учетом добавок).
+- Верни ВСЕ ${lines.length} ингредиентов в массиве "breakdown" и точные общие суммы блюда.`;
+
+    if (provider === 'openrouter') {
+      const messages = [
+        { role: 'system', content: this.getSystemPrompt(xeRatio, insulinEnabled) },
+        { role: 'user', content: promptText }
+      ];
+      const data = await this.callOpenRouterWithFallback(messages, settings);
+      return this.parseOpenRouterResponse(data, xeRatio, insulinEnabled);
+    }
+
+    const requestBody = {
+      systemInstruction: {
+        parts: [{ text: this.getSystemPrompt(xeRatio, insulinEnabled) }]
+      },
+      contents: [
+        {
+          role: 'user',
+          parts: [{ text: promptText }]
+        }
+      ],
+      generationConfig: {
+        temperature: 0.2,
+        responseMimeType: 'application/json'
+      }
+    };
+    const data = await this.callGeminiWithFallback(requestBody, settings, settings.gemini_model || 'gemini-3.5-flash-lite');
+    return this.parseGeminiResponse(data, xeRatio, insulinEnabled);
+  }
+
   // --- GEMINI HANDLERS ---
 
   getGeminiBaseUrl(settings) {
